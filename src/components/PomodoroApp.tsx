@@ -1,0 +1,596 @@
+"use client";
+
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  CheckCircle2,
+  ListTodo,
+  Moon,
+  Pause,
+  Play,
+  RotateCcw,
+  Settings,
+  SkipForward,
+  Sparkles,
+  Sun,
+  Target,
+  Volume2,
+  WifiOff,
+} from "lucide-react";
+import { AmbientBackdrop } from "@/components/AmbientBackdrop";
+import { AudioDrawer } from "@/components/AudioDrawer";
+import { LiquidGlassFilter } from "@/components/LiquidGlassFilter";
+import { SettingsDrawer } from "@/components/SettingsDrawer";
+import { TasksDrawer } from "@/components/TasksDrawer";
+import { TimerRing } from "@/components/TimerRing";
+import { usePomodoroTimer } from "@/hooks/usePomodoroTimer";
+import { useWakeLock } from "@/hooks/useWakeLock";
+import { audioEngine } from "@/lib/audio";
+import { DEFAULT_PERSISTED_STATE, DEFAULT_SETTINGS, TIMER_MODES } from "@/lib/defaults";
+import { loadPersistedState, savePersistedState } from "@/lib/storage";
+import type {
+  ActiveDrawer,
+  AudioSettings,
+  ChimeId,
+  PersistedAppState,
+  PomodoroSettings,
+  TimerDurations,
+} from "@/types/pomodoro";
+
+export function PomodoroApp() {
+  const [appState, setAppState] = useState<PersistedAppState>(
+    DEFAULT_PERSISTED_STATE
+  );
+  const [hydrated, setHydrated] = useState(false);
+  const [activeDrawer, setActiveDrawer] = useState<ActiveDrawer>("none");
+  const [isOffline, setIsOffline] = useState(false);
+
+  // Hydrate persisted state from localStorage once on mount
+  useEffect(() => {
+    const loaded = loadPersistedState();
+    setAppState(loaded);
+    setHydrated(true);
+  }, []);
+
+  // Persist changes back to localStorage after hydration
+  useEffect(() => {
+    if (!hydrated) return;
+    savePersistedState(appState);
+  }, [appState, hydrated]);
+
+  // Sync appearance theme attribute & meta theme-color
+  useEffect(() => {
+    document.documentElement.dataset.appearance = appState.settings.appearance;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute(
+        "content",
+        appState.settings.appearance === "dark" ? "#070b14" : "#e0f2fe"
+      );
+    }
+  }, [appState.settings.appearance]);
+
+  // Register offline Service Worker & monitor connectivity status
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const syncOnlineStatus = () => setIsOffline(!navigator.onLine);
+    syncOnlineStatus();
+    window.addEventListener("online", syncOnlineStatus);
+    window.addEventListener("offline", syncOnlineStatus);
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {
+        // Non-fatal in restricted or dev contexts
+      });
+    }
+
+    return () => {
+      window.removeEventListener("online", syncOnlineStatus);
+      window.removeEventListener("offline", syncOnlineStatus);
+    };
+  }, []);
+
+  const { settings, tasks, activeTaskId } = appState;
+
+  const handleSessionComplete = useCallback(() => {
+    if (settings.audio.chimeEnabled) {
+      audioEngine.playChime(settings.audio.chimeId, settings.audio.chimeVolume);
+    }
+  }, [settings.audio.chimeEnabled, settings.audio.chimeId, settings.audio.chimeVolume]);
+
+  const timer = usePomodoroTimer({
+    durations: settings.durations,
+    longBreakInterval: settings.longBreakInterval,
+    autoStartNext: settings.autoStartNext,
+    onSessionComplete: handleSessionComplete,
+  });
+
+  // Screen Wake Lock while timer is running
+  const wakeLock = useWakeLock(settings.keepScreenAwake && timer.isRunning);
+
+  // Sync synthesized ambient soundscape with audio settings
+  useEffect(() => {
+    if (!hydrated) return;
+    if (settings.audio.ambientId === "none") {
+      audioEngine.stopAmbient();
+      return;
+    }
+    audioEngine.setAmbient(
+      settings.audio.ambientId,
+      settings.audio.ambientVolume
+    );
+  }, [hydrated, settings.audio.ambientId, settings.audio.ambientVolume]);
+
+  useEffect(() => {
+    return () => {
+      audioEngine.stopAmbient();
+    };
+  }, []);
+
+  // State updaters
+  const updateSettings = useCallback((patch: Partial<PomodoroSettings>) => {
+    setAppState((prev) => ({
+      ...prev,
+      settings: { ...prev.settings, ...patch },
+    }));
+  }, []);
+
+  const updateDurations = useCallback((patch: Partial<TimerDurations>) => {
+    setAppState((prev) => ({
+      ...prev,
+      settings: {
+        ...prev.settings,
+        durations: { ...prev.settings.durations, ...patch },
+      },
+    }));
+  }, []);
+
+  const updateAudio = useCallback((patch: Partial<AudioSettings>) => {
+    audioEngine.unlock();
+    setAppState((prev) => ({
+      ...prev,
+      settings: {
+        ...prev.settings,
+        audio: { ...prev.settings.audio, ...patch },
+      },
+    }));
+  }, []);
+
+  const resetDefaultSettings = useCallback(() => {
+    audioEngine.stopAmbient();
+    setAppState((prev) => ({
+      ...prev,
+      settings: DEFAULT_SETTINGS,
+    }));
+  }, []);
+
+  const addTask = useCallback((title: string) => {
+    const id =
+      typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    setAppState((prev) => ({
+      ...prev,
+      tasks: [{ id, title, completed: false, createdAt: Date.now() }, ...prev.tasks],
+      activeTaskId: prev.activeTaskId ?? id,
+    }));
+  }, []);
+
+  const toggleTask = useCallback((id: string) => {
+    setAppState((prev) => ({
+      ...prev,
+      tasks: prev.tasks.map((t) =>
+        t.id === id ? { ...t, completed: !t.completed } : t
+      ),
+    }));
+  }, []);
+
+  const deleteTask = useCallback((id: string) => {
+    setAppState((prev) => ({
+      ...prev,
+      tasks: prev.tasks.filter((t) => t.id !== id),
+      activeTaskId: prev.activeTaskId === id ? null : prev.activeTaskId,
+    }));
+  }, []);
+
+  const selectActiveTask = useCallback((id: string | null) => {
+    setAppState((prev) => ({ ...prev, activeTaskId: id }));
+  }, []);
+
+  const clearCompletedTasks = useCallback(() => {
+    setAppState((prev) => {
+      const remaining = prev.tasks.filter((t) => !t.completed);
+      const stillExists = remaining.some((t) => t.id === prev.activeTaskId);
+      return {
+        ...prev,
+        tasks: remaining,
+        activeTaskId: stillExists ? prev.activeTaskId : null,
+      };
+    });
+  }, []);
+
+  const previewChime = useCallback(
+    (chimeId: ChimeId) => {
+      audioEngine.unlock();
+      audioEngine.playChime(chimeId, settings.audio.chimeVolume);
+    },
+    [settings.audio.chimeVolume]
+  );
+
+  // Global keyboard shortcuts (Space, R, 1, 2, 3)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
+      if (activeDrawer !== "none") return;
+
+      if (e.code === "Space") {
+        e.preventDefault();
+        audioEngine.unlock();
+        timer.toggle();
+      } else if (e.key === "r" || e.key === "R") {
+        e.preventDefault();
+        timer.reset();
+      } else if (e.key === "1") {
+        e.preventDefault();
+        timer.switchMode("focus");
+      } else if (e.key === "2") {
+        e.preventDefault();
+        timer.switchMode("shortBreak");
+      } else if (e.key === "3") {
+        e.preventDefault();
+        timer.switchMode("longBreak");
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [activeDrawer, timer]);
+
+  const activeTask = useMemo(
+    () => tasks.find((t) => t.id === activeTaskId) ?? null,
+    [tasks, activeTaskId]
+  );
+
+  const openTasksCount = useMemo(
+    () => tasks.filter((t) => !t.completed).length,
+    [tasks]
+  );
+
+  const toggleAppearance = () => {
+    updateSettings({
+      appearance: settings.appearance === "dark" ? "light" : "dark",
+    });
+  };
+
+  return (
+    <div className="relative flex min-h-dvh flex-col justify-between px-4 py-5 sm:px-8 sm:py-7">
+      <LiquidGlassFilter />
+      <AmbientBackdrop
+        backdrop={settings.backdrop}
+        appearance={settings.appearance}
+        mode={timer.mode}
+      />
+
+      {/* Top Glass Header */}
+      <header className="mx-auto flex w-full max-w-2xl items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <div className="liquid-glass-pill flex items-center gap-2 rounded-full px-4 py-2">
+            <span
+              className="h-2.5 w-2.5 rounded-full"
+              style={{
+                background:
+                  timer.mode === "focus"
+                    ? "var(--accent-focus)"
+                    : timer.mode === "shortBreak"
+                      ? "var(--accent-short)"
+                      : "var(--accent-long)",
+                boxShadow: "0 0 12px currentColor",
+              }}
+            />
+            <span
+              className="text-sm font-semibold tracking-tight"
+              style={{ color: "var(--fg-primary)" }}
+            >
+              Pomodoro
+            </span>
+          </div>
+
+          {isOffline && (
+            <div
+              className="liquid-glass-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium"
+              style={{ color: "var(--fg-secondary)" }}
+              title="Working fully offline"
+            >
+              <WifiOff className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Offline</span>
+            </div>
+          )}
+        </div>
+
+        {/* Utility Glass Pills */}
+        <nav aria-label="Workspace controls" className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleAppearance}
+            aria-label={`Switch to ${
+              settings.appearance === "dark" ? "light" : "dark"
+            } glass mode`}
+            className="liquid-glass-pill flex h-10 w-10 cursor-pointer items-center justify-center rounded-full"
+            style={{ color: "var(--fg-primary)" }}
+          >
+            {settings.appearance === "dark" ? (
+              <Sun className="h-4 w-4" />
+            ) : (
+              <Moon className="h-4 w-4" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              audioEngine.unlock();
+              setActiveDrawer("audio");
+            }}
+            aria-label="Open soundscapes and chimes"
+            className={`relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full ${
+              settings.audio.ambientId !== "none"
+                ? "liquid-glass-pill-active"
+                : "liquid-glass-pill"
+            }`}
+            style={{ color: "var(--fg-primary)" }}
+          >
+            <Volume2 className="h-4 w-4" />
+            {settings.audio.ambientId !== "none" && (
+              <span
+                className="absolute top-2 right-2 h-1.5 w-1.5 rounded-full"
+                style={{ background: "var(--accent-focus)" }}
+              />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveDrawer("tasks")}
+            aria-label="Open focus tasks"
+            className="liquid-glass-pill relative flex h-10 cursor-pointer items-center gap-2 rounded-full px-3.5 text-xs font-medium"
+            style={{ color: "var(--fg-primary)" }}
+          >
+            <ListTodo className="h-4 w-4" />
+            <span className="hidden sm:inline">Tasks</span>
+            {openTasksCount > 0 && (
+              <span
+                className="tabular-nums flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-semibold"
+                style={{
+                  background: "var(--glass-pill-active)",
+                  color: "var(--fg-primary)",
+                }}
+              >
+                {openTasksCount}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveDrawer("settings")}
+            aria-label="Open settings"
+            className="liquid-glass-pill flex h-10 w-10 cursor-pointer items-center justify-center rounded-full"
+            style={{ color: "var(--fg-primary)" }}
+          >
+            <Settings className="h-4 w-4" />
+          </button>
+        </nav>
+      </header>
+
+      {/* Main Centered Liquid Glass Timer Card */}
+      <main className="mx-auto my-6 flex w-full max-w-[440px] flex-1 flex-col items-center justify-center">
+        <section
+          aria-label="Pomodoro timer"
+          className="liquid-glass-card w-full rounded-[38px] px-6 py-7 sm:px-9 sm:py-9"
+        >
+          <div className="relative z-10 flex flex-col items-center">
+            {/* Mode Switcher Segmented Glass Pill */}
+            <div
+              role="tablist"
+              aria-label="Timer mode"
+              className="mb-6 grid w-full grid-cols-3 gap-1 rounded-full p-1"
+              style={{
+                background: "var(--glass-input-bg)",
+                border: "1px solid var(--glass-border-subtle)",
+              }}
+            >
+              {TIMER_MODES.map((item) => {
+                const selected = timer.mode === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    onClick={() => timer.switchMode(item.id)}
+                    className={`cursor-pointer rounded-full px-2 py-2 text-xs font-semibold transition-all sm:text-[13px] ${
+                      selected ? "liquid-glass-pill-active" : "hover:opacity-90"
+                    }`}
+                    style={{
+                      color: selected
+                        ? "var(--fg-primary)"
+                        : "var(--fg-secondary)",
+                    }}
+                  >
+                    <span className="sm:hidden">{item.shortLabel}</span>
+                    <span className="hidden sm:inline">{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Active Focus Task Pill */}
+            <div className="mb-5 flex w-full justify-center">
+              {activeTask ? (
+                <div className="liquid-glass-pill inline-flex max-w-full items-center gap-2 rounded-full py-1.5 pr-2 pl-3.5">
+                  <Target
+                    className="h-3.5 w-3.5 shrink-0"
+                    style={{ color: "var(--accent-focus)" }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setActiveDrawer("tasks")}
+                    className={`max-w-[220px] cursor-pointer truncate text-xs font-medium ${
+                      activeTask.completed ? "line-through opacity-60" : ""
+                    }`}
+                    style={{ color: "var(--fg-primary)" }}
+                    title={activeTask.title}
+                  >
+                    {activeTask.title}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => toggleTask(activeTask.id)}
+                    aria-label="Toggle active task complete"
+                    className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full transition-opacity hover:opacity-100"
+                    style={{
+                      color: activeTask.completed
+                        ? "var(--accent-short)"
+                        : "var(--fg-secondary)",
+                    }}
+                  >
+                    <CheckCircle2 className="h-4 w-4" />
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setActiveDrawer("tasks")}
+                  className="liquid-glass-pill inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium"
+                  style={{ color: "var(--fg-secondary)" }}
+                >
+                  <Target className="h-3.5 w-3.5" />
+                  Set a focus task
+                </button>
+              )}
+            </div>
+
+            {/* Circular Progress Gauge & Readout */}
+            <TimerRing
+              progress={timer.progress}
+              formattedTime={timer.formattedTime}
+              mode={timer.mode}
+              isRunning={timer.isRunning}
+              cycleCount={timer.cycleCount}
+              longBreakInterval={settings.longBreakInterval}
+            />
+
+            {/* Primary Tactile Playback Bar */}
+            <div className="mt-7 flex items-center justify-center gap-3.5">
+              <button
+                type="button"
+                onClick={timer.reset}
+                aria-label="Reset timer"
+                title="Reset (R)"
+                className="liquid-glass-pill flex h-12 w-12 cursor-pointer items-center justify-center rounded-full"
+                style={{ color: "var(--fg-primary)" }}
+              >
+                <RotateCcw className="h-4 w-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  audioEngine.unlock();
+                  timer.toggle();
+                }}
+                aria-label={timer.isRunning ? "Pause timer" : "Start timer"}
+                className="liquid-glass-cta flex h-14 min-w-[148px] cursor-pointer items-center justify-center gap-2.5 rounded-full px-7 text-[15px] font-semibold tracking-tight"
+                style={{ color: "var(--fg-primary)" }}
+              >
+                {timer.isRunning ? (
+                  <>
+                    <Pause className="h-4 w-4 fill-current" />
+                    Pause
+                  </>
+                ) : (
+                  <>
+                    <Play className="ml-0.5 h-4 w-4 fill-current" />
+                    Start
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={timer.skip}
+                aria-label="Skip to next session"
+                title="Skip to next session"
+                className="liquid-glass-pill flex h-12 w-12 cursor-pointer items-center justify-center rounded-full"
+                style={{ color: "var(--fg-primary)" }}
+              >
+                <SkipForward className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      {/* Subtle Bottom Status & Shortcuts Bar */}
+      <footer className="mx-auto flex w-full max-w-2xl flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[11px]">
+        <span
+          className="hidden sm:inline"
+          style={{ color: "var(--fg-muted)" }}
+        >
+          Space Start/Pause · R Reset · 1–3 Mode
+        </span>
+        {wakeLock.isLocked && (
+          <span
+            className="inline-flex items-center gap-1"
+            style={{ color: "var(--fg-secondary)" }}
+          >
+            <Sparkles className="h-3 w-3" /> Screen awake
+          </span>
+        )}
+      </footer>
+
+      {/* Frosted Liquid Glass Drawers */}
+      <TasksDrawer
+        open={activeDrawer === "tasks"}
+        tasks={tasks}
+        activeTaskId={activeTaskId}
+        onClose={() => setActiveDrawer("none")}
+        onAddTask={addTask}
+        onToggleTask={toggleTask}
+        onSelectActiveTask={selectActiveTask}
+        onDeleteTask={deleteTask}
+        onClearCompleted={clearCompletedTasks}
+      />
+
+      <AudioDrawer
+        open={activeDrawer === "audio"}
+        audio={settings.audio}
+        onClose={() => setActiveDrawer("none")}
+        onUpdateAudio={updateAudio}
+        onPreviewChime={previewChime}
+      />
+
+      <SettingsDrawer
+        open={activeDrawer === "settings"}
+        settings={settings}
+        wakeLockSupported={wakeLock.isSupported}
+        onClose={() => setActiveDrawer("none")}
+        onUpdateSettings={updateSettings}
+        onUpdateDurations={updateDurations}
+        onResetDefaults={resetDefaultSettings}
+      />
+    </div>
+  );
+}

@@ -1,0 +1,219 @@
+"use client";
+
+import React from "react";
+import { Play, Volume2, VolumeX, Waves } from "lucide-react";
+import { GlassDrawer } from "@/components/GlassDrawer";
+import { AMBIENT_OPTIONS, CHIME_OPTIONS } from "@/lib/defaults";
+import type { AmbientSoundId, AudioSettings, ChimeId } from "@/types/pomodoro";
+
+interface AudioDrawerProps {
+  open: boolean;
+  audio: AudioSettings;
+  onClose: () => void;
+  onUpdateAudio: (patch: Partial<AudioSettings>) => void;
+  onPreviewChime: (chimeId: ChimeId) => void;
+}
+
+export function AudioDrawer({
+  open,
+  audio,
+  onClose,
+  onUpdateAudio,
+  onPreviewChime,
+}: AudioDrawerProps) {
+  return (
+    <GlassDrawer
+      open={open}
+      title="Soundscapes & Chimes"
+      subtitle="100% synthesized offline via Web Audio"
+      onClose={onClose}
+    >
+      {/* Ambient Noise Section */}
+      <section className="mb-7">
+        <div className="mb-3 flex items-center justify-between">
+          <h3
+            className="flex items-center gap-2 text-xs font-semibold tracking-wider uppercase"
+            style={{ color: "var(--fg-secondary)" }}
+          >
+            <Waves className="h-3.5 w-3.5" /> Ambient Focus Noise
+          </h3>
+          {audio.ambientId !== "none" && (
+            <span
+              className="text-xs font-medium"
+              style={{ color: "var(--accent-focus)" }}
+            >
+              Playing
+            </span>
+          )}
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5">
+          {AMBIENT_OPTIONS.map((option) => {
+            const selected = audio.ambientId === option.id;
+            return (
+              <button
+                key={option.id}
+                type="button"
+                onClick={() =>
+                  onUpdateAudio({ ambientId: option.id as AmbientSoundId })
+                }
+                className={`cursor-pointer rounded-2xl p-3.5 text-left transition-all ${
+                  selected ? "liquid-glass-pill-active" : "liquid-glass-pill"
+                }`}
+              >
+                <div
+                  className="text-sm font-medium"
+                  style={{ color: "var(--fg-primary)" }}
+                >
+                  {option.label}
+                </div>
+                <div
+                  className="mt-0.5 text-[11px] leading-snug"
+                  style={{ color: "var(--fg-secondary)" }}
+                >
+                  {option.description}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="mt-4">
+          <div className="mb-2 flex items-center justify-between text-xs">
+            <span style={{ color: "var(--fg-secondary)" }}>Ambient volume</span>
+            <span
+              className="tabular-nums font-medium"
+              style={{ color: "var(--fg-primary)" }}
+            >
+              {Math.round(audio.ambientVolume * 100)}%
+            </span>
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.01}
+            value={audio.ambientVolume}
+            onChange={(e) =>
+              onUpdateAudio({ ambientVolume: Number(e.target.value) })
+            }
+            aria-label="Ambient noise volume"
+            className="glass-slider"
+          />
+        </div>
+      </section>
+
+      {/* Completion Chime Section */}
+      <section
+        className="pt-6"
+        style={{ borderTop: "1px solid var(--glass-border-subtle)" }}
+      >
+        <div className="mb-3 flex items-center justify-between">
+          <h3
+            className="flex items-center gap-2 text-xs font-semibold tracking-wider uppercase"
+            style={{ color: "var(--fg-secondary)" }}
+          >
+            {audio.chimeEnabled ? (
+              <Volume2 className="h-3.5 w-3.5" />
+            ) : (
+              <VolumeX className="h-3.5 w-3.5" />
+            )}
+            Completion Chime
+          </h3>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={audio.chimeEnabled}
+            onClick={() => onUpdateAudio({ chimeEnabled: !audio.chimeEnabled })}
+            className={`relative h-7 w-12 cursor-pointer rounded-full border transition-colors ${
+              audio.chimeEnabled ? "liquid-glass-pill-active" : "liquid-glass-pill"
+            }`}
+          >
+            <span
+              className="block h-5 w-5 rounded-full bg-white shadow transition-transform duration-200"
+              style={{
+                transform: audio.chimeEnabled
+                  ? "translateX(22px)"
+                  : "translateX(3px)",
+              }}
+            />
+          </button>
+        </div>
+
+        <div
+          className={`space-y-2 transition-opacity ${
+            audio.chimeEnabled ? "opacity-100" : "pointer-events-none opacity-45"
+          }`}
+        >
+          {CHIME_OPTIONS.map((chime) => {
+            const selected = audio.chimeId === chime.id;
+            return (
+              <div
+                key={chime.id}
+                className={`flex items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 ${
+                  selected ? "liquid-glass-pill-active" : "liquid-glass-pill"
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    onUpdateAudio({ chimeId: chime.id });
+                    onPreviewChime(chime.id);
+                  }}
+                  className="flex-1 cursor-pointer text-left"
+                >
+                  <div
+                    className="text-sm font-medium"
+                    style={{ color: "var(--fg-primary)" }}
+                  >
+                    {chime.label}
+                  </div>
+                  <div
+                    className="text-[11px]"
+                    style={{ color: "var(--fg-secondary)" }}
+                  >
+                    {chime.description}
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onPreviewChime(chime.id)}
+                  aria-label={`Preview ${chime.label}`}
+                  className="liquid-glass-pill flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full"
+                  style={{ color: "var(--fg-primary)" }}
+                >
+                  <Play className="ml-0.5 h-3.5 w-3.5" />
+                </button>
+              </div>
+            );
+          })}
+
+          <div className="pt-3">
+            <div className="mb-2 flex items-center justify-between text-xs">
+              <span style={{ color: "var(--fg-secondary)" }}>Chime volume</span>
+              <span
+                className="tabular-nums font-medium"
+                style={{ color: "var(--fg-primary)" }}
+              >
+                {Math.round(audio.chimeVolume * 100)}%
+              </span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.01}
+              value={audio.chimeVolume}
+              onChange={(e) =>
+                onUpdateAudio({ chimeVolume: Number(e.target.value) })
+              }
+              aria-label="Completion chime volume"
+              className="glass-slider"
+            />
+          </div>
+        </div>
+      </section>
+    </GlassDrawer>
+  );
+}

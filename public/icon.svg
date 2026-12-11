@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bg" cx="25%" cy="15%" r="95%">
+      <stop offset="0%" stop-color="#14384e" />
+      <stop offset="55%" stop-color="#0b1526" />
+      <stop offset="100%" stop-color="#050811" />
+    </radialGradient>
+    <radialGradient id="orbA" cx="30%" cy="28%" r="48%">
+      <stop offset="0%" stop-color="#2dd4bf" stop-opacity="0.72" />
+      <stop offset="100%" stop-color="#2dd4bf" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="orbB" cx="76%" cy="74%" r="52%">
+      <stop offset="0%" stop-color="#8b5cf6" stop-opacity="0.72" />
+      <stop offset="100%" stop-color="#8b5cf6" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="glassFill" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.34" />
+      <stop offset="50%" stop-color="#ffffff" stop-opacity="0.1" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.2" />
+    </linearGradient>
+    <linearGradient id="ring" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="55%" stop-color="#2dd4bf" />
+      <stop offset="100%" stop-color="#a78bfa" />
+    </linearGradient>
+  </defs>
+
+  <rect width="512" height="512" rx="116" fill="url(#bg)" />
+  <rect width="512" height="512" rx="116" fill="url(#orbA)" />
+  <rect width="512" height="512" rx="116" fill="url(#orbB)" />
+
+  <!-- Liquid Glass inner sphere -->
+  <circle cx="256" cy="256" r="168" fill="url(#glassFill)" stroke="rgba(255,255,255,0.45)" stroke-width="3" />
+
+  <!-- Track & progress arc -->
+  <circle cx="256" cy="256" r="126" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="20" />
+  <path
+    d="M 256 130 A 126 126 0 1 1 130 256"
+    fill="none"
+    stroke="url(#ring)"
+    stroke-width="20"
+    stroke-linecap="round"
+  />
+  <!-- Leading glass droplet -->
+  <circle cx="130" cy="256" r="13" fill="#ffffff" />
+  <!-- Specular highlight -->
+  <ellipse cx="210" cy="176" rx="68" ry="26" transform="rotate(-24 210 176)" fill="rgba(255,255,255,0.22)" />
+</svg>
