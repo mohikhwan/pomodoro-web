@@ -1,4 +1,4 @@
-import type { AmbientSoundId, ChimeId } from "@/types/pomodoro";
+import type { AmbientSoundId, ChimeId, TimerMode } from "@/types/pomodoro";
 
 interface ActiveAmbientNodes {
   id: Exclude<AmbientSoundId, "none">;
@@ -157,6 +157,118 @@ class OfflineAudioEngine {
         break;
       }
     }
+  }
+
+  /**
+   * Soft, non-fatiguing mechanical timepiece pulse with subtle tick/tock timbre.
+   */
+  public playTick(volume = 0.35, isAccent = false): void {
+    const ctx = this.getContext();
+    if (!ctx || volume <= 0.001) return;
+
+    const now = ctx.currentTime + 0.005;
+    const safeVolume = Math.min(1, Math.max(0, volume));
+
+    const osc = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+
+    osc.type = "triangle";
+    const startFreq = isAccent ? 940 : 760;
+    const endFreq = isAccent ? 360 : 290;
+    osc.frequency.setValueAtTime(startFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(endFreq, now + 0.024);
+
+    filter.type = "bandpass";
+    filter.frequency.setValueAtTime(isAccent ? 1200 : 960, now);
+    filter.Q.setValueAtTime(2.4, now);
+
+    const peak = Math.max(0.0002, safeVolume * (isAccent ? 0.24 : 0.19));
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(peak, now + 0.002);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.036);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(now);
+    osc.stop(now + 0.042);
+  }
+
+  /**
+   * Understated tactile micro-tap for primary timer buttons.
+   */
+  public playClick(volume = 0.45): void {
+    const ctx = this.getContext();
+    if (!ctx || volume <= 0.001) return;
+
+    const now = ctx.currentTime + 0.004;
+    const safeVolume = Math.min(1, Math.max(0, volume));
+
+    const osc = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(640, now);
+    osc.frequency.exponentialRampToValueAtTime(260, now + 0.026);
+
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(2200, now);
+
+    const peak = Math.max(0.0002, safeVolume * 0.26);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(peak, now + 0.002);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.038);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(now);
+    osc.stop(now + 0.045);
+  }
+
+  /**
+   * Gentle, mode-distinct Liquid Glass harmonic cue on mode switch.
+   */
+  public playModeSwitch(mode: TimerMode, volume = 0.45): void {
+    const ctx = this.getContext();
+    if (!ctx || volume <= 0.001) return;
+
+    const now = ctx.currentTime + 0.006;
+    const safeVolume = Math.min(1, Math.max(0, volume));
+
+    const intervals: Record<TimerMode, [number, number]> = {
+      focus: [523.25, 659.25], // C5 -> E5 (grounded focus lift)
+      shortBreak: [587.33, 783.99], // D5 -> G5 (airy refresh)
+      longBreak: [493.88, 392.0], // B4 -> G4 (calm unwind)
+    };
+
+    const [firstFreq, secondFreq] = intervals[mode];
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(safeVolume * 0.22, now);
+    master.connect(ctx.destination);
+
+    [firstFreq, secondFreq].forEach((freq, idx) => {
+      const start = now + idx * 0.055;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, start);
+
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.linearRampToValueAtTime(idx === 0 ? 0.85 : 1, start + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.14);
+
+      osc.connect(gain);
+      gain.connect(master);
+
+      osc.start(start);
+      osc.stop(start + 0.16);
+    });
   }
 
   private getOrCreateNoiseBuffer(

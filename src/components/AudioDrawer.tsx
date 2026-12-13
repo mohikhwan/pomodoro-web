@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Play, Volume2, VolumeX, Waves } from "lucide-react";
+import { Clock, MousePointerClick, Play, Volume2, VolumeX, Waves } from "lucide-react";
 import { GlassDrawer } from "@/components/GlassDrawer";
 import { AMBIENT_OPTIONS, CHIME_OPTIONS } from "@/lib/defaults";
 import type { AmbientSoundId, AudioSettings, ChimeId } from "@/types/pomodoro";
@@ -12,6 +12,8 @@ interface AudioDrawerProps {
   onClose: () => void;
   onUpdateAudio: (patch: Partial<AudioSettings>) => void;
   onPreviewChime: (chimeId: ChimeId) => void;
+  onPreviewTick: () => void;
+  onPreviewUiSound: () => void;
 }
 
 export function AudioDrawer({
@@ -20,6 +22,8 @@ export function AudioDrawer({
   onClose,
   onUpdateAudio,
   onPreviewChime,
+  onPreviewTick,
+  onPreviewUiSound,
 }: AudioDrawerProps) {
   return (
     <GlassDrawer
@@ -209,6 +213,211 @@ export function AudioDrawer({
                 onUpdateAudio({ chimeVolume: Number(e.target.value) })
               }
               aria-label="Completion chime volume"
+              className="glass-slider"
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* Timer Ticking Section */}
+      <section
+        className="mt-7 pt-6"
+        style={{ borderTop: "1px solid var(--glass-border-subtle)" }}
+      >
+        <div className="mb-3 flex items-center justify-between">
+          <h3
+            className="flex items-center gap-2 text-xs font-semibold tracking-wider uppercase"
+            style={{ color: "var(--fg-secondary)" }}
+          >
+            <Clock className="h-3.5 w-3.5" /> Timer Ticking
+          </h3>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={audio.tickEnabled}
+            onClick={() => {
+              const next = !audio.tickEnabled;
+              onUpdateAudio({ tickEnabled: next });
+              if (next) onPreviewTick();
+            }}
+            className={`relative h-7 w-12 cursor-pointer rounded-full border transition-colors ${
+              audio.tickEnabled ? "liquid-glass-pill-active" : "liquid-glass-pill"
+            }`}
+          >
+            <span
+              className="block h-5 w-5 rounded-full bg-white shadow transition-transform duration-200"
+              style={{
+                transform: audio.tickEnabled
+                  ? "translateX(22px)"
+                  : "translateX(3px)",
+              }}
+            />
+          </button>
+        </div>
+
+        <div
+          className={`space-y-3.5 transition-opacity ${
+            audio.tickEnabled ? "opacity-100" : "pointer-events-none opacity-45"
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div
+              className="grid flex-1 grid-cols-2 gap-1 rounded-full p-1"
+              style={{
+                background: "var(--glass-input-bg)",
+                border: "1px solid var(--glass-border-subtle)",
+              }}
+            >
+              {[
+                { focusOnly: true, label: "Focus only" },
+                { focusOnly: false, label: "All sessions" },
+              ].map((opt) => {
+                const selected = audio.tickFocusOnly === opt.focusOnly;
+                return (
+                  <button
+                    key={opt.label}
+                    type="button"
+                    onClick={() =>
+                      onUpdateAudio({ tickFocusOnly: opt.focusOnly })
+                    }
+                    className={`cursor-pointer rounded-full px-2.5 py-1.5 text-xs font-medium transition-all ${
+                      selected ? "liquid-glass-pill-active" : "hover:opacity-90"
+                    }`}
+                    style={{
+                      color: selected
+                        ? "var(--fg-primary)"
+                        : "var(--fg-secondary)",
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={onPreviewTick}
+              aria-label="Preview timer tick"
+              title="Preview tick"
+              className="liquid-glass-pill flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full"
+              style={{ color: "var(--fg-primary)" }}
+            >
+              <Play className="ml-0.5 h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          <div>
+            <div className="mb-2 flex items-center justify-between text-xs">
+              <span style={{ color: "var(--fg-secondary)" }}>Tick volume</span>
+              <span
+                className="tabular-nums font-medium"
+                style={{ color: "var(--fg-primary)" }}
+              >
+                {Math.round(audio.tickVolume * 100)}%
+              </span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.01}
+              value={audio.tickVolume}
+              onChange={(e) =>
+                onUpdateAudio({ tickVolume: Number(e.target.value) })
+              }
+              aria-label="Timer tick volume"
+              className="glass-slider"
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* Button & Mode Sounds Section */}
+      <section
+        className="mt-7 pt-6"
+        style={{ borderTop: "1px solid var(--glass-border-subtle)" }}
+      >
+        <div className="mb-3 flex items-center justify-between">
+          <h3
+            className="flex items-center gap-2 text-xs font-semibold tracking-wider uppercase"
+            style={{ color: "var(--fg-secondary)" }}
+          >
+            <MousePointerClick className="h-3.5 w-3.5" /> Button &amp; Mode Sounds
+          </h3>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={audio.uiSoundsEnabled}
+            onClick={() => {
+              const next = !audio.uiSoundsEnabled;
+              onUpdateAudio({ uiSoundsEnabled: next });
+              if (next) onPreviewUiSound();
+            }}
+            className={`relative h-7 w-12 cursor-pointer rounded-full border transition-colors ${
+              audio.uiSoundsEnabled
+                ? "liquid-glass-pill-active"
+                : "liquid-glass-pill"
+            }`}
+          >
+            <span
+              className="block h-5 w-5 rounded-full bg-white shadow transition-transform duration-200"
+              style={{
+                transform: audio.uiSoundsEnabled
+                  ? "translateX(22px)"
+                  : "translateX(3px)",
+              }}
+            />
+          </button>
+        </div>
+
+        <div
+          className={`space-y-3 transition-opacity ${
+            audio.uiSoundsEnabled
+              ? "opacity-100"
+              : "pointer-events-none opacity-45"
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs leading-relaxed" style={{ color: "var(--fg-secondary)" }}>
+              Subtle tactile feedback for timer controls and mode switches
+            </p>
+            <button
+              type="button"
+              onClick={onPreviewUiSound}
+              aria-label="Preview button and mode sound"
+              title="Preview sound"
+              className="liquid-glass-pill flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full"
+              style={{ color: "var(--fg-primary)" }}
+            >
+              <Play className="ml-0.5 h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          <div>
+            <div className="mb-2 flex items-center justify-between text-xs">
+              <span style={{ color: "var(--fg-secondary)" }}>
+                Interaction volume
+              </span>
+              <span
+                className="tabular-nums font-medium"
+                style={{ color: "var(--fg-primary)" }}
+              >
+                {Math.round(audio.uiSoundsVolume * 100)}%
+              </span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.01}
+              value={audio.uiSoundsVolume}
+              onChange={(e) =>
+                onUpdateAudio({ uiSoundsVolume: Number(e.target.value) })
+              }
+              aria-label="Button and mode sounds volume"
               className="glass-slider"
             />
           </div>

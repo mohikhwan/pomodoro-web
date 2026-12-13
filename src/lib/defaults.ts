@@ -25,6 +25,11 @@ export const DEFAULT_SETTINGS: PomodoroSettings = {
     chimeVolume: 0.7,
     ambientId: "none",
     ambientVolume: 0.35,
+    tickEnabled: false,
+    tickFocusOnly: true,
+    tickVolume: 0.35,
+    uiSoundsEnabled: false,
+    uiSoundsVolume: 0.45,
   },
 };
 

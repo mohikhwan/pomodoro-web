@@ -9,6 +9,7 @@ This document outlines possible features and enhancements designed to fit natura
 - [x] **Document Picture-in-Picture Mini Timer** ([#2](https://github.com/mohikhwan/pomodoro-web/issues/2)): Floating Liquid Glass mini timer window via `window.documentPictureInPicture` with live progress, active task badge, Start/Pause/Reset/Skip controls, keyboard shortcuts, and synced Light/Dark + ambient backdrop styling (`src/hooks/usePictureInPicture.ts`, `src/components/PipTimerView.tsx`).
 - [x] **Live Browser Tab Title & Dynamic Favicon** ([#7](https://github.com/mohikhwan/pomodoro-web/issues/7)): Live `document.title` countdown with running/paused/idle states and a throttled, offline-rendered mode-colored progress ring favicon that restores `/icon.svg` when idle (`src/hooks/useTabIndicator.ts`).
 - [x] **Local Browser Notifications** ([#4](https://github.com/mohikhwan/pomodoro-web/issues/4)): Opt-in client-side `Notification` API / Service Worker alerts on session completion with test notification trigger, permission state feedback, and `notificationclick` window focus (`src/lib/notifications.ts`).
+- [x] **Subtle Timer Ticking & Interaction Audio** ([#9](https://github.com/mohikhwan/pomodoro-web/issues/9)): Optional offline Web Audio synthesized timepiece tick (Focus-only or all sessions, burst-guarded) and subtle tactile feedback for primary timer controls and mode switches (`src/lib/audio.ts`, `src/components/AudioDrawer.tsx`).
 
 ---
 
@@ -21,7 +22,6 @@ This document outlines possible features and enhancements designed to fit natura
 ## 2. Offline Audio & Sensory Experience
 - **Multi-Layer Soundscape Mixer:** Blend multiple synthesized offline layers simultaneously (e.g., *Soft Rain* + *Brown Noise* + synthesized *Fireplace Crackle* or *Wind Chimes* + *Binaural 40Hz/Alpha Hum*) with per-layer sliders.
 - **Auto-Fade Ambient Audio on Breaks:** Automatically soften or mute focus noise during Short/Long Breaks and gently fade it back in when Focus resumes.
-- **Subtle Mechanical Tick Sound:** Optional soft synthesized clock tick (enabled only during Focus sessions).
 - **Haptic Feedback (Mobile):** Gentle `navigator.vibrate()` pulses on session start, pause, and completion on supported mobile browsers.
 
 ## 3. Tasks & Lightweight Planning (Still 100% Local)

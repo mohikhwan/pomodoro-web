@@ -141,6 +141,30 @@ export function loadPersistedState(): PersistedAppState {
             1,
             DEFAULT_SETTINGS.audio.ambientVolume
           ),
+          tickEnabled:
+            typeof rawAudio?.tickEnabled === "boolean"
+              ? rawAudio.tickEnabled
+              : DEFAULT_SETTINGS.audio.tickEnabled,
+          tickFocusOnly:
+            typeof rawAudio?.tickFocusOnly === "boolean"
+              ? rawAudio.tickFocusOnly
+              : DEFAULT_SETTINGS.audio.tickFocusOnly,
+          tickVolume: clampNumber(
+            rawAudio?.tickVolume,
+            0,
+            1,
+            DEFAULT_SETTINGS.audio.tickVolume
+          ),
+          uiSoundsEnabled:
+            typeof rawAudio?.uiSoundsEnabled === "boolean"
+              ? rawAudio.uiSoundsEnabled
+              : DEFAULT_SETTINGS.audio.uiSoundsEnabled,
+          uiSoundsVolume: clampNumber(
+            rawAudio?.uiSoundsVolume,
+            0,
+            1,
+            DEFAULT_SETTINGS.audio.uiSoundsVolume
+          ),
         },
       },
       tasks,

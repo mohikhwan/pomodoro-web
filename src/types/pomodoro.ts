@@ -22,6 +22,11 @@ export interface AudioSettings {
   chimeVolume: number; // 0..1
   ambientId: AmbientSoundId;
   ambientVolume: number; // 0..1
+  tickEnabled: boolean;
+  tickFocusOnly: boolean;
+  tickVolume: number; // 0..1
+  uiSoundsEnabled: boolean;
+  uiSoundsVolume: number; // 0..1
 }
 
 export interface PomodoroSettings {

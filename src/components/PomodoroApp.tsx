@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   CheckCircle2,
@@ -179,15 +179,89 @@ export function PomodoroApp() {
   // Document Picture-in-Picture floating mini timer window
   const pip = usePictureInPicture({ appearance: settings.appearance });
 
+  const playUiClick = useCallback(() => {
+    if (!settings.audio.uiSoundsEnabled) return;
+    audioEngine.unlock();
+    audioEngine.playClick(settings.audio.uiSoundsVolume);
+  }, [settings.audio.uiSoundsEnabled, settings.audio.uiSoundsVolume]);
+
+  const playUiModeSwitch = useCallback(
+    (nextMode: TimerMode) => {
+      if (!settings.audio.uiSoundsEnabled) return;
+      audioEngine.unlock();
+      audioEngine.playModeSwitch(nextMode, settings.audio.uiSoundsVolume);
+    },
+    [settings.audio.uiSoundsEnabled, settings.audio.uiSoundsVolume]
+  );
+
   const handleToggleTimer = useCallback(() => {
     audioEngine.unlock();
+    playUiClick();
     timer.toggle();
-  }, [timer]);
+  }, [playUiClick, timer]);
+
+  const handleResetTimer = useCallback(() => {
+    playUiClick();
+    timer.reset();
+  }, [playUiClick, timer]);
+
+  const handleSkipTimer = useCallback(() => {
+    playUiClick();
+    timer.skip();
+  }, [playUiClick, timer]);
 
   const handleReturnFromPip = useCallback(() => {
     pip.close();
     window.focus();
   }, [pip]);
+
+  // Subtle whole-second timer ticking (guarded against 200ms poll duplicates & tab-resume bursts)
+  const remainingSeconds = Math.max(0, Math.ceil(timer.remainingMs / 1000));
+  const lastTickedSecondRef = useRef<number | null>(null);
+  const lastTickTimeRef = useRef<number>(0);
+
+  useEffect(() => {
+    const shouldTick =
+      timer.isRunning &&
+      settings.audio.tickEnabled &&
+      (!settings.audio.tickFocusOnly || timer.mode === "focus");
+
+    if (!shouldTick) {
+      lastTickedSecondRef.current = null;
+      return;
+    }
+
+    if (lastTickedSecondRef.current === null) {
+      lastTickedSecondRef.current = remainingSeconds;
+      return;
+    }
+
+    if (remainingSeconds === lastTickedSecondRef.current) {
+      return;
+    }
+
+    const prevSecond = lastTickedSecondRef.current;
+    lastTickedSecondRef.current = remainingSeconds;
+
+    // Tick only on downward whole-second transitions > 0, never bursting on wake
+    if (remainingSeconds > 0 && remainingSeconds < prevSecond) {
+      const now = Date.now();
+      if (now - lastTickTimeRef.current >= 450) {
+        lastTickTimeRef.current = now;
+        audioEngine.playTick(
+          settings.audio.tickVolume,
+          remainingSeconds % 2 === 0
+        );
+      }
+    }
+  }, [
+    remainingSeconds,
+    timer.isRunning,
+    timer.mode,
+    settings.audio.tickEnabled,
+    settings.audio.tickFocusOnly,
+    settings.audio.tickVolume,
+  ]);
 
   // Sync synthesized ambient soundscape with audio settings
   useEffect(() => {
@@ -298,6 +372,16 @@ export function PomodoroApp() {
     [settings.audio.chimeVolume]
   );
 
+  const previewTick = useCallback(() => {
+    audioEngine.unlock();
+    audioEngine.playTick(settings.audio.tickVolume, true);
+  }, [settings.audio.tickVolume]);
+
+  const previewUiSound = useCallback(() => {
+    audioEngine.unlock();
+    audioEngine.playClick(settings.audio.uiSoundsVolume);
+  }, [settings.audio.uiSoundsVolume]);
+
   // Guard mode switching while a session is actively running
   const requestModeSwitch = useCallback(
     (nextMode: TimerMode) => {
@@ -309,16 +393,18 @@ export function PomodoroApp() {
         }
         return;
       }
+      playUiModeSwitch(nextMode);
       timer.switchMode(nextMode);
     },
-    [timer, pip.isOpen]
+    [timer, pip.isOpen, playUiModeSwitch]
   );
 
   const confirmModeSwitch = useCallback(() => {
     if (!pendingModeSwitch) return;
+    playUiModeSwitch(pendingModeSwitch);
     timer.switchMode(pendingModeSwitch);
     setPendingModeSwitch(null);
-  }, [pendingModeSwitch, timer]);
+  }, [pendingModeSwitch, playUiModeSwitch, timer]);
 
   const cancelModeSwitch = useCallback(() => {
     setPendingModeSwitch(null);
@@ -351,11 +437,10 @@ export function PomodoroApp() {
 
       if (e.code === "Space") {
         e.preventDefault();
-        audioEngine.unlock();
-        timer.toggle();
+        handleToggleTimer();
       } else if (e.key === "r" || e.key === "R") {
         e.preventDefault();
-        timer.reset();
+        handleResetTimer();
       } else if (e.key === "1") {
         e.preventDefault();
         requestModeSwitch("focus");
@@ -370,7 +455,13 @@ export function PomodoroApp() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [activeDrawer, pendingModeSwitch, timer, requestModeSwitch]);
+  }, [
+    activeDrawer,
+    pendingModeSwitch,
+    handleToggleTimer,
+    handleResetTimer,
+    requestModeSwitch,
+  ]);
 
   const openTasksCount = useMemo(
     () => tasks.filter((t) => !t.completed).length,
@@ -666,7 +757,7 @@ export function PomodoroApp() {
             <div className="mt-7 flex items-center justify-center gap-3.5">
               <button
                 type="button"
-                onClick={timer.reset}
+                onClick={handleResetTimer}
                 aria-label="Reset timer"
                 title="Reset (R)"
                 className="liquid-glass-pill flex h-12 w-12 cursor-pointer items-center justify-center rounded-full"
@@ -697,7 +788,7 @@ export function PomodoroApp() {
 
               <button
                 type="button"
-                onClick={timer.skip}
+                onClick={handleSkipTimer}
                 aria-label="Skip to next session"
                 title="Skip to next session"
                 className="liquid-glass-pill flex h-12 w-12 cursor-pointer items-center justify-center rounded-full"
@@ -757,6 +848,8 @@ export function PomodoroApp() {
         onClose={() => setActiveDrawer("none")}
         onUpdateAudio={updateAudio}
         onPreviewChime={previewChime}
+        onPreviewTick={previewTick}
+        onPreviewUiSound={previewUiSound}
       />
 
       <SettingsDrawer
@@ -799,8 +892,8 @@ export function PomodoroApp() {
             backdrop={settings.backdrop}
             appearance={settings.appearance}
             onTogglePlay={handleToggleTimer}
-            onReset={timer.reset}
-            onSkip={timer.skip}
+            onReset={handleResetTimer}
+            onSkip={handleSkipTimer}
             onSwitchMode={requestModeSwitch}
             onReturnToTab={handleReturnFromPip}
           />,
