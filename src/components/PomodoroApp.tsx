@@ -1,11 +1,13 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   CheckCircle2,
   ListTodo,
   Moon,
   Pause,
+  PictureInPicture2,
   Play,
   RotateCcw,
   Settings,
@@ -19,9 +21,11 @@ import {
 import { AmbientBackdrop } from "@/components/AmbientBackdrop";
 import { AudioDrawer } from "@/components/AudioDrawer";
 import { LiquidGlassFilter } from "@/components/LiquidGlassFilter";
+import { PipTimerView } from "@/components/PipTimerView";
 import { SettingsDrawer } from "@/components/SettingsDrawer";
 import { TasksDrawer } from "@/components/TasksDrawer";
 import { TimerRing } from "@/components/TimerRing";
+import { usePictureInPicture } from "@/hooks/usePictureInPicture";
 import { usePomodoroTimer } from "@/hooks/usePomodoroTimer";
 import { useWakeLock } from "@/hooks/useWakeLock";
 import { audioEngine } from "@/lib/audio";
@@ -107,6 +111,19 @@ export function PomodoroApp() {
 
   // Screen Wake Lock while timer is running
   const wakeLock = useWakeLock(settings.keepScreenAwake && timer.isRunning);
+
+  // Document Picture-in-Picture floating mini timer window
+  const pip = usePictureInPicture({ appearance: settings.appearance });
+
+  const handleToggleTimer = useCallback(() => {
+    audioEngine.unlock();
+    timer.toggle();
+  }, [timer]);
+
+  const handleReturnFromPip = useCallback(() => {
+    pip.close();
+    window.focus();
+  }, [pip]);
 
   // Sync synthesized ambient soundscape with audio settings
   useEffect(() => {
@@ -382,6 +399,35 @@ export function PomodoroApp() {
             )}
           </button>
 
+          {pip.isSupported && (
+            <button
+              type="button"
+              onClick={pip.toggle}
+              aria-label={
+                pip.isOpen
+                  ? "Close Picture-in-Picture mini timer"
+                  : "Open Picture-in-Picture mini timer"
+              }
+              title={
+                pip.isOpen
+                  ? "Close mini timer (PiP)"
+                  : "Pop out mini timer (PiP)"
+              }
+              className={`relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full ${
+                pip.isOpen ? "liquid-glass-pill-active" : "liquid-glass-pill"
+              }`}
+              style={{ color: "var(--fg-primary)" }}
+            >
+              <PictureInPicture2 className="h-4 w-4" />
+              {pip.isOpen && (
+                <span
+                  className="absolute top-2 right-2 h-1.5 w-1.5 rounded-full"
+                  style={{ background: "var(--accent-focus)" }}
+                />
+              )}
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => setActiveDrawer("settings")}
@@ -507,10 +553,7 @@ export function PomodoroApp() {
 
               <button
                 type="button"
-                onClick={() => {
-                  audioEngine.unlock();
-                  timer.toggle();
-                }}
+                onClick={handleToggleTimer}
                 aria-label={timer.isRunning ? "Pause timer" : "Start timer"}
                 className="liquid-glass-cta flex h-14 min-w-[148px] cursor-pointer items-center justify-center gap-2.5 rounded-full px-7 text-[15px] font-semibold tracking-tight"
                 style={{ color: "var(--fg-primary)" }}
@@ -559,6 +602,16 @@ export function PomodoroApp() {
             <Sparkles className="h-3 w-3" /> Screen awake
           </span>
         )}
+        {pip.isOpen && (
+          <button
+            type="button"
+            onClick={handleReturnFromPip}
+            className="inline-flex cursor-pointer items-center gap-1 underline-offset-2 hover:underline"
+            style={{ color: "var(--fg-secondary)" }}
+          >
+            <PictureInPicture2 className="h-3 w-3" /> Floating in PiP · Return
+          </button>
+        )}
       </footer>
 
       {/* Frosted Liquid Glass Drawers */}
@@ -591,6 +644,31 @@ export function PomodoroApp() {
         onUpdateDurations={updateDurations}
         onResetDefaults={resetDefaultSettings}
       />
+
+      {/* Document Picture-in-Picture Floating Mini Timer Portal */}
+      {pip.isOpen &&
+        pip.pipWindow &&
+        pip.container &&
+        createPortal(
+          <PipTimerView
+            pipWindow={pip.pipWindow}
+            mode={timer.mode}
+            formattedTime={timer.formattedTime}
+            progress={timer.progress}
+            isRunning={timer.isRunning}
+            cycleCount={timer.cycleCount}
+            longBreakInterval={settings.longBreakInterval}
+            activeTask={activeTask}
+            backdrop={settings.backdrop}
+            appearance={settings.appearance}
+            onTogglePlay={handleToggleTimer}
+            onReset={timer.reset}
+            onSkip={timer.skip}
+            onSwitchMode={timer.switchMode}
+            onReturnToTab={handleReturnFromPip}
+          />,
+          pip.container
+        )}
     </div>
   );
 }
