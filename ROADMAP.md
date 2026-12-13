@@ -8,6 +8,7 @@ This document outlines possible features and enhancements designed to fit natura
 - [x] **Mode-Switch Confirmation Alert** ([#1](https://github.com/mohikhwan/pomodoro-web/issues/1)): Liquid Glass confirmation dialog (`ModeSwitchDialog`) when switching modes during an active running session (via tabs or `1`–`3` shortcuts), with safe no-op active-tab handling (`src/components/ModeSwitchDialog.tsx`).
 - [x] **Document Picture-in-Picture Mini Timer** ([#2](https://github.com/mohikhwan/pomodoro-web/issues/2)): Floating Liquid Glass mini timer window via `window.documentPictureInPicture` with live progress, active task badge, Start/Pause/Reset/Skip controls, keyboard shortcuts, and synced Light/Dark + ambient backdrop styling (`src/hooks/usePictureInPicture.ts`, `src/components/PipTimerView.tsx`).
 - [x] **Live Browser Tab Title & Dynamic Favicon** ([#7](https://github.com/mohikhwan/pomodoro-web/issues/7)): Live `document.title` countdown with running/paused/idle states and a throttled, offline-rendered mode-colored progress ring favicon that restores `/icon.svg` when idle (`src/hooks/useTabIndicator.ts`).
+- [x] **Local Browser Notifications** ([#4](https://github.com/mohikhwan/pomodoro-web/issues/4)): Opt-in client-side `Notification` API / Service Worker alerts on session completion with test notification trigger, permission state feedback, and `notificationclick` window focus (`src/lib/notifications.ts`).
 
 ---
 
@@ -22,7 +23,6 @@ This document outlines possible features and enhancements designed to fit natura
 - **Auto-Fade Ambient Audio on Breaks:** Automatically soften or mute focus noise during Short/Long Breaks and gently fade it back in when Focus resumes.
 - **Subtle Mechanical Tick Sound:** Optional soft synthesized clock tick (enabled only during Focus sessions).
 - **Haptic Feedback (Mobile):** Gentle `navigator.vibrate()` pulses on session start, pause, and completion on supported mobile browsers.
-- **Local Browser Notifications** ([#4](https://github.com/mohikhwan/pomodoro-web/issues/4)): Optional `Notification` API alert when a session finishes while the tab is minimized or in another desktop space.
 
 ## 3. Tasks & Lightweight Planning (Still 100% Local)
 - **Estimated Pomodoros per Task:** Assign target rounds (e.g., `2/4`) to each task and auto-increment completed rounds when a Focus session finishes on that active task.

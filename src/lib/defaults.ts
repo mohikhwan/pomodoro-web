@@ -16,6 +16,7 @@ export const DEFAULT_SETTINGS: PomodoroSettings = {
   longBreakInterval: 4,
   autoStartNext: false,
   keepScreenAwake: true,
+  notificationsEnabled: false,
   appearance: "dark",
   backdrop: "aurora",
   audio: {

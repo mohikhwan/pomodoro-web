@@ -29,6 +29,7 @@ export interface PomodoroSettings {
   longBreakInterval: number; // focus sessions before long break
   autoStartNext: boolean;
   keepScreenAwake: boolean;
+  notificationsEnabled: boolean;
   appearance: ThemeAppearance;
   backdrop: BackdropId;
   audio: AudioSettings;

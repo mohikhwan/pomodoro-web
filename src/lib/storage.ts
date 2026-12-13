@@ -106,6 +106,10 @@ export function loadPersistedState(): PersistedAppState {
           typeof rawSettings?.keepScreenAwake === "boolean"
             ? rawSettings.keepScreenAwake
             : DEFAULT_SETTINGS.keepScreenAwake,
+        notificationsEnabled:
+          typeof rawSettings?.notificationsEnabled === "boolean"
+            ? rawSettings.notificationsEnabled
+            : DEFAULT_SETTINGS.notificationsEnabled,
         appearance: VALID_APPEARANCES.includes(
           rawSettings?.appearance as ThemeAppearance
         )

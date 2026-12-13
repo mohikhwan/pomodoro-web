@@ -32,6 +32,13 @@ import { useTabIndicator } from "@/hooks/useTabIndicator";
 import { useWakeLock } from "@/hooks/useWakeLock";
 import { audioEngine } from "@/lib/audio";
 import { DEFAULT_PERSISTED_STATE, DEFAULT_SETTINGS, TIMER_MODES } from "@/lib/defaults";
+import {
+  buildSessionCompleteNotification,
+  getNotificationPermission,
+  requestNotificationPermission,
+  showLocalNotification,
+  type NotificationPermissionState,
+} from "@/lib/notifications";
 import { loadPersistedState, savePersistedState } from "@/lib/storage";
 import type {
   ActiveDrawer,
@@ -52,6 +59,8 @@ export function PomodoroApp() {
   const [pendingModeSwitch, setPendingModeSwitch] = useState<TimerMode | null>(
     null
   );
+  const [notificationPermission, setNotificationPermission] =
+    useState<NotificationPermissionState>("unsupported");
   const [isOffline, setIsOffline] = useState(false);
 
   // Hydrate persisted state from localStorage once on mount
@@ -100,13 +109,53 @@ export function PomodoroApp() {
     };
   }, []);
 
+  // Sync browser notification permission on mount and when returning to the tab
+  useEffect(() => {
+    const syncPermission = () => {
+      setNotificationPermission(getNotificationPermission());
+    };
+    syncPermission();
+    document.addEventListener("visibilitychange", syncPermission);
+    return () => {
+      document.removeEventListener("visibilitychange", syncPermission);
+    };
+  }, []);
+
   const { settings, tasks, activeTaskId } = appState;
 
-  const handleSessionComplete = useCallback(() => {
-    if (settings.audio.chimeEnabled) {
-      audioEngine.playChime(settings.audio.chimeId, settings.audio.chimeVolume);
-    }
-  }, [settings.audio.chimeEnabled, settings.audio.chimeId, settings.audio.chimeVolume]);
+  const activeTask = useMemo(
+    () => tasks.find((t) => t.id === activeTaskId) ?? null,
+    [tasks, activeTaskId]
+  );
+
+  const handleSessionComplete = useCallback(
+    (completedMode: TimerMode, nextMode: TimerMode) => {
+      if (settings.audio.chimeEnabled) {
+        audioEngine.playChime(
+          settings.audio.chimeId,
+          settings.audio.chimeVolume
+        );
+      }
+
+      if (settings.notificationsEnabled) {
+        const payload = buildSessionCompleteNotification(
+          completedMode,
+          nextMode,
+          settings.durations[nextMode],
+          activeTask?.title ?? null
+        );
+        void showLocalNotification(payload);
+      }
+    },
+    [
+      settings.audio.chimeEnabled,
+      settings.audio.chimeId,
+      settings.audio.chimeVolume,
+      settings.notificationsEnabled,
+      settings.durations,
+      activeTask?.title,
+    ]
+  );
 
   const timer = usePomodoroTimer({
     durations: settings.durations,
@@ -323,15 +372,42 @@ export function PomodoroApp() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [activeDrawer, pendingModeSwitch, timer, requestModeSwitch]);
 
-  const activeTask = useMemo(
-    () => tasks.find((t) => t.id === activeTaskId) ?? null,
-    [tasks, activeTaskId]
-  );
-
   const openTasksCount = useMemo(
     () => tasks.filter((t) => !t.completed).length,
     [tasks]
   );
+
+  const handleToggleNotifications = useCallback(async () => {
+    if (settings.notificationsEnabled) {
+      updateSettings({ notificationsEnabled: false });
+      return;
+    }
+
+    const current = getNotificationPermission();
+    setNotificationPermission(current);
+    if (current === "unsupported" || current === "denied") {
+      return;
+    }
+
+    if (current === "granted") {
+      updateSettings({ notificationsEnabled: true });
+      return;
+    }
+
+    const nextPermission = await requestNotificationPermission();
+    setNotificationPermission(nextPermission);
+    if (nextPermission === "granted") {
+      updateSettings({ notificationsEnabled: true });
+    }
+  }, [settings.notificationsEnabled, updateSettings]);
+
+  const handleTestNotification = useCallback(() => {
+    void showLocalNotification({
+      title: "Pomodoro notifications active",
+      body: "You will be notified locally when sessions finish — even offline.",
+      tag: "pomodoro-test",
+    });
+  }, []);
 
   const toggleAppearance = () => {
     updateSettings({
@@ -687,9 +763,12 @@ export function PomodoroApp() {
         open={activeDrawer === "settings"}
         settings={settings}
         wakeLockSupported={wakeLock.isSupported}
+        notificationPermission={notificationPermission}
         onClose={() => setActiveDrawer("none")}
         onUpdateSettings={updateSettings}
         onUpdateDurations={updateDurations}
+        onToggleNotifications={handleToggleNotifications}
+        onTestNotification={handleTestNotification}
         onResetDefaults={resetDefaultSettings}
       />
 

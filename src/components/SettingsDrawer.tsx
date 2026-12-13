@@ -1,9 +1,10 @@
 "use client";
 
 import React from "react";
-import { Keyboard, Moon, RotateCcw, Sun } from "lucide-react";
+import { Bell, Keyboard, Moon, RotateCcw, Sun } from "lucide-react";
 import { GlassDrawer } from "@/components/GlassDrawer";
 import { BACKDROP_OPTIONS } from "@/lib/defaults";
+import type { NotificationPermissionState } from "@/lib/notifications";
 import type {
   BackdropId,
   PomodoroSettings,
@@ -15,9 +16,12 @@ interface SettingsDrawerProps {
   open: boolean;
   settings: PomodoroSettings;
   wakeLockSupported: boolean;
+  notificationPermission: NotificationPermissionState;
   onClose: () => void;
   onUpdateSettings: (patch: Partial<PomodoroSettings>) => void;
   onUpdateDurations: (patch: Partial<TimerDurations>) => void;
+  onToggleNotifications: () => void;
+  onTestNotification: () => void;
   onResetDefaults: () => void;
 }
 
@@ -25,9 +29,12 @@ export function SettingsDrawer({
   open,
   settings,
   wakeLockSupported,
+  notificationPermission,
   onClose,
   onUpdateSettings,
   onUpdateDurations,
+  onToggleNotifications,
+  onTestNotification,
   onResetDefaults,
 }: SettingsDrawerProps) {
   const handleDurationChange = (
@@ -202,6 +209,74 @@ export function SettingsDrawer({
               }}
             />
           </button>
+        </div>
+
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <div
+                className="text-sm font-medium"
+                style={{ color: "var(--fg-primary)" }}
+              >
+                Browser notifications
+              </div>
+              <div className="text-xs" style={{ color: "var(--fg-secondary)" }}>
+                {notificationPermission === "unsupported"
+                  ? "Not supported in this browser"
+                  : notificationPermission === "denied"
+                    ? "Blocked in browser settings"
+                    : "Alert when a session finishes"}
+              </div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              disabled={
+                notificationPermission === "unsupported" ||
+                notificationPermission === "denied"
+              }
+              aria-checked={
+                settings.notificationsEnabled &&
+                notificationPermission === "granted"
+              }
+              onClick={onToggleNotifications}
+              className={`relative h-7 w-12 shrink-0 rounded-full border transition-colors ${
+                notificationPermission === "unsupported" ||
+                notificationPermission === "denied"
+                  ? "cursor-not-allowed opacity-40"
+                  : "cursor-pointer"
+              } ${
+                settings.notificationsEnabled &&
+                notificationPermission === "granted"
+                  ? "liquid-glass-pill-active"
+                  : "liquid-glass-pill"
+              }`}
+            >
+              <span
+                className="block h-5 w-5 rounded-full bg-white shadow transition-transform duration-200"
+                style={{
+                  transform:
+                    settings.notificationsEnabled &&
+                    notificationPermission === "granted"
+                      ? "translateX(22px)"
+                      : "translateX(3px)",
+                }}
+              />
+            </button>
+          </div>
+
+          {settings.notificationsEnabled &&
+            notificationPermission === "granted" && (
+              <button
+                type="button"
+                onClick={onTestNotification}
+                className="liquid-glass-pill inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium"
+                style={{ color: "var(--fg-secondary)" }}
+              >
+                <Bell className="h-3.5 w-3.5" />
+                Send test notification
+              </button>
+            )}
         </div>
       </section>
 
