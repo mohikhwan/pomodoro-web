@@ -41,6 +41,7 @@ export function usePomodoroTimer({
 
   const endTimestampRef = useRef<number | null>(null);
   const isFreshSessionRef = useRef(true);
+  const [isFresh, setIsFresh] = useState(true);
   const onCompleteRef = useRef(onSessionComplete);
   onCompleteRef.current = onSessionComplete;
 
@@ -75,6 +76,7 @@ export function usePomodoroTimer({
       const nextTotal = durationMsForMode(nextMode);
       endTimestampRef.current = null;
       isFreshSessionRef.current = true;
+      setIsFresh(true);
       setIsRunning(false);
       setMode(nextMode);
       setRemainingMs(nextTotal);
@@ -92,6 +94,7 @@ export function usePomodoroTimer({
     }
     endTimestampRef.current = Date.now() + baseRemaining;
     isFreshSessionRef.current = false;
+    setIsFresh(false);
     setRemainingMs(baseRemaining);
     setIsRunning(true);
   }, [isRunning, remainingMs, durationMsForMode, mode]);
@@ -117,6 +120,7 @@ export function usePomodoroTimer({
     const full = durationMsForMode(mode);
     endTimestampRef.current = null;
     isFreshSessionRef.current = true;
+    setIsFresh(true);
     setIsRunning(false);
     setRemainingMs(full);
     setSessionTotalMs(full);
@@ -127,6 +131,7 @@ export function usePomodoroTimer({
     const nextTotal = durationMsForMode(nextMode);
     endTimestampRef.current = null;
     isFreshSessionRef.current = true;
+    setIsFresh(true);
     setIsRunning(false);
     setCycleCount(nextCycleCount);
     setMode(nextMode);
@@ -158,11 +163,13 @@ export function usePomodoroTimer({
         if (autoStartNext) {
           endTimestampRef.current = Date.now() + nextTotal;
           isFreshSessionRef.current = false;
+          setIsFresh(false);
           setRemainingMs(nextTotal);
           setIsRunning(true);
         } else {
           endTimestampRef.current = null;
           isFreshSessionRef.current = true;
+          setIsFresh(true);
           setRemainingMs(nextTotal);
           setIsRunning(false);
         }
@@ -194,6 +201,7 @@ export function usePomodoroTimer({
   return {
     mode,
     isRunning,
+    isFresh,
     remainingMs,
     sessionTotalMs,
     progress,

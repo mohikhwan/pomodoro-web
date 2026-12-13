@@ -27,6 +27,7 @@ import { TasksDrawer } from "@/components/TasksDrawer";
 import { TimerRing } from "@/components/TimerRing";
 import { usePictureInPicture } from "@/hooks/usePictureInPicture";
 import { usePomodoroTimer } from "@/hooks/usePomodoroTimer";
+import { useTabIndicator } from "@/hooks/useTabIndicator";
 import { useWakeLock } from "@/hooks/useWakeLock";
 import { audioEngine } from "@/lib/audio";
 import { DEFAULT_PERSISTED_STATE, DEFAULT_SETTINGS, TIMER_MODES } from "@/lib/defaults";
@@ -111,6 +112,15 @@ export function PomodoroApp() {
 
   // Screen Wake Lock while timer is running
   const wakeLock = useWakeLock(settings.keepScreenAwake && timer.isRunning);
+
+  // Live browser tab title countdown & dynamic progress favicon
+  useTabIndicator({
+    formattedTime: timer.formattedTime,
+    mode: timer.mode,
+    isRunning: timer.isRunning,
+    isFresh: timer.isFresh,
+    progress: timer.progress,
+  });
 
   // Document Picture-in-Picture floating mini timer window
   const pip = usePictureInPicture({ appearance: settings.appearance });

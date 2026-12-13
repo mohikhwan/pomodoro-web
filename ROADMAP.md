@@ -6,12 +6,12 @@ This document outlines possible features and enhancements designed to fit natura
 
 ## Completed
 - [x] **Document Picture-in-Picture Mini Timer** ([#2](https://github.com/mohikhwan/pomodoro-web/issues/2)): Floating Liquid Glass mini timer window via `window.documentPictureInPicture` with live progress, active task badge, Start/Pause/Reset/Skip controls, keyboard shortcuts, and synced Light/Dark + ambient backdrop styling (`src/hooks/usePictureInPicture.ts`, `src/components/PipTimerView.tsx`).
+- [x] **Live Browser Tab Title & Dynamic Favicon** ([#7](https://github.com/mohikhwan/pomodoro-web/issues/7)): Live `document.title` countdown with running/paused/idle states and a throttled, offline-rendered mode-colored progress ring favicon that restores `/icon.svg` when idle (`src/hooks/useTabIndicator.ts`).
 
 ---
 
 ## 1. Timer & Focus Workflow Enhancements
 - **Mode-Switch Confirmation Alert** ([#1](https://github.com/mohikhwan/pomodoro-web/issues/1)): Warn the user with a Liquid Glass confirmation dialog before resetting an actively running session when switching modes.
-- **Live Browser Tab Title & Dynamic Favicon** ([#7](https://github.com/mohikhwan/pomodoro-web/issues/7)): Reflect the live countdown (`24:59 • Focus`) in `document.title` and render an inline canvas/SVG progress ring directly into the browser tab favicon.
 - **Session Presets / Profiles** ([#8](https://github.com/mohikhwan/pomodoro-web/issues/8)): Quick-switch profiles beyond classic `25/5/15` — e.g., *Deep Work (50/10)*, *Ultradian (90/20)*, *Sprint (15/3)*, plus user-saved custom presets.
 - **Overtime / Flowtime Mode:** Optional mode that counts *up* past `00:00` when you are in deep flow instead of forcing a hard stop, or a pure Flowtime stopwatch with proportional break suggestions.
 - **Quick +1 / +5 Minute Extension:** One-tap glass pill when under 1 minute remaining to smoothly extend a focus block without resetting.
