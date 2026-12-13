@@ -21,6 +21,7 @@ import {
 import { AmbientBackdrop } from "@/components/AmbientBackdrop";
 import { AudioDrawer } from "@/components/AudioDrawer";
 import { LiquidGlassFilter } from "@/components/LiquidGlassFilter";
+import { ModeSwitchDialog } from "@/components/ModeSwitchDialog";
 import { PipTimerView } from "@/components/PipTimerView";
 import { SettingsDrawer } from "@/components/SettingsDrawer";
 import { TasksDrawer } from "@/components/TasksDrawer";
@@ -39,6 +40,7 @@ import type {
   PersistedAppState,
   PomodoroSettings,
   TimerDurations,
+  TimerMode,
 } from "@/types/pomodoro";
 
 export function PomodoroApp() {
@@ -47,6 +49,9 @@ export function PomodoroApp() {
   );
   const [hydrated, setHydrated] = useState(false);
   const [activeDrawer, setActiveDrawer] = useState<ActiveDrawer>("none");
+  const [pendingModeSwitch, setPendingModeSwitch] = useState<TimerMode | null>(
+    null
+  );
   const [isOffline, setIsOffline] = useState(false);
 
   // Hydrate persisted state from localStorage once on mount
@@ -244,6 +249,39 @@ export function PomodoroApp() {
     [settings.audio.chimeVolume]
   );
 
+  // Guard mode switching while a session is actively running
+  const requestModeSwitch = useCallback(
+    (nextMode: TimerMode) => {
+      if (nextMode === timer.mode) return;
+      if (timer.isRunning) {
+        setPendingModeSwitch(nextMode);
+        if (pip.isOpen) {
+          window.focus();
+        }
+        return;
+      }
+      timer.switchMode(nextMode);
+    },
+    [timer, pip.isOpen]
+  );
+
+  const confirmModeSwitch = useCallback(() => {
+    if (!pendingModeSwitch) return;
+    timer.switchMode(pendingModeSwitch);
+    setPendingModeSwitch(null);
+  }, [pendingModeSwitch, timer]);
+
+  const cancelModeSwitch = useCallback(() => {
+    setPendingModeSwitch(null);
+  }, []);
+
+  // Dismiss stale confirmation alert if the running timer stops or completes naturally
+  useEffect(() => {
+    if (!timer.isRunning && pendingModeSwitch !== null) {
+      setPendingModeSwitch(null);
+    }
+  }, [timer.isRunning, pendingModeSwitch]);
+
   // Global keyboard shortcuts (Space, R, 1, 2, 3)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -260,7 +298,7 @@ export function PomodoroApp() {
         return;
       }
 
-      if (activeDrawer !== "none") return;
+      if (activeDrawer !== "none" || pendingModeSwitch !== null) return;
 
       if (e.code === "Space") {
         e.preventDefault();
@@ -271,19 +309,19 @@ export function PomodoroApp() {
         timer.reset();
       } else if (e.key === "1") {
         e.preventDefault();
-        timer.switchMode("focus");
+        requestModeSwitch("focus");
       } else if (e.key === "2") {
         e.preventDefault();
-        timer.switchMode("shortBreak");
+        requestModeSwitch("shortBreak");
       } else if (e.key === "3") {
         e.preventDefault();
-        timer.switchMode("longBreak");
+        requestModeSwitch("longBreak");
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [activeDrawer, timer]);
+  }, [activeDrawer, pendingModeSwitch, timer, requestModeSwitch]);
 
   const activeTask = useMemo(
     () => tasks.find((t) => t.id === activeTaskId) ?? null,
@@ -475,7 +513,7 @@ export function PomodoroApp() {
                     type="button"
                     role="tab"
                     aria-selected={selected}
-                    onClick={() => timer.switchMode(item.id)}
+                    onClick={() => requestModeSwitch(item.id)}
                     className={`cursor-pointer rounded-full px-2 py-2 text-xs font-semibold transition-all sm:text-[13px] ${
                       selected ? "liquid-glass-pill-active" : "hover:opacity-90"
                     }`}
@@ -655,6 +693,16 @@ export function PomodoroApp() {
         onResetDefaults={resetDefaultSettings}
       />
 
+      {/* Running-Session Mode Switch Confirmation Alert */}
+      <ModeSwitchDialog
+        open={pendingModeSwitch !== null}
+        currentMode={timer.mode}
+        targetMode={pendingModeSwitch}
+        formattedTime={timer.formattedTime}
+        onCancel={cancelModeSwitch}
+        onConfirm={confirmModeSwitch}
+      />
+
       {/* Document Picture-in-Picture Floating Mini Timer Portal */}
       {pip.isOpen &&
         pip.pipWindow &&
@@ -674,7 +722,7 @@ export function PomodoroApp() {
             onTogglePlay={handleToggleTimer}
             onReset={timer.reset}
             onSkip={timer.skip}
-            onSwitchMode={timer.switchMode}
+            onSwitchMode={requestModeSwitch}
             onReturnToTab={handleReturnFromPip}
           />,
           pip.container

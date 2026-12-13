@@ -73,6 +73,7 @@ export function usePomodoroTimer({
 
   const switchMode = useCallback(
     (nextMode: TimerMode) => {
+      if (nextMode === mode) return;
       const nextTotal = durationMsForMode(nextMode);
       endTimestampRef.current = null;
       isFreshSessionRef.current = true;
@@ -82,7 +83,7 @@ export function usePomodoroTimer({
       setRemainingMs(nextTotal);
       setSessionTotalMs(nextTotal);
     },
-    [durationMsForMode]
+    [durationMsForMode, mode]
   );
 
   const start = useCallback(() => {
