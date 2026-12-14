@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ThemeAppearance } from "@/types/pomodoro";
+import type { ResolvedAppearance } from "@/types/pomodoro";
 
 interface DocumentPictureInPictureOptions {
   width?: number;
@@ -21,7 +21,7 @@ interface WindowWithDocumentPiP extends Window {
 }
 
 interface UsePictureInPictureOptions {
-  appearance: ThemeAppearance;
+  appearance: ResolvedAppearance;
   width?: number;
   height?: number;
 }
@@ -151,16 +151,16 @@ export function usePictureInPicture({
     }
   }, [close, open]);
 
-  // Clean up PiP window if the host page unloads or component unmounts
+  // Clean up PiP window only when the host page actually unloads or unmounts
   useEffect(() => {
-    const handleBeforeUnload = () => {
+    const handlePageHide = () => {
       if (pipWindowRef.current && !pipWindowRef.current.closed) {
         pipWindowRef.current.close();
       }
     };
-    window.addEventListener("beforeunload", handleBeforeUnload);
+    window.addEventListener("pagehide", handlePageHide);
     return () => {
-      window.removeEventListener("beforeunload", handleBeforeUnload);
+      window.removeEventListener("pagehide", handlePageHide);
       if (pipWindowRef.current && !pipWindowRef.current.closed) {
         pipWindowRef.current.close();
       }

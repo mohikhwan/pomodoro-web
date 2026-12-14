@@ -15,18 +15,36 @@ const MODE_LABEL: Record<TimerMode, string> = {
 };
 
 export function getNotificationPermission(): NotificationPermissionState {
-  if (typeof window === "undefined" || !("Notification" in window)) {
+  if (
+    typeof window === "undefined" ||
+    !("Notification" in window) ||
+    !window.isSecureContext
+  ) {
     return "unsupported";
   }
   return Notification.permission;
 }
 
 export async function requestNotificationPermission(): Promise<NotificationPermissionState> {
-  if (typeof window === "undefined" || !("Notification" in window)) {
+  if (
+    typeof window === "undefined" ||
+    !("Notification" in window) ||
+    !window.isSecureContext
+  ) {
     return "unsupported";
   }
+
   try {
-    return await Notification.requestPermission();
+    // Support both Promise-based and legacy callback-based requestPermission APIs
+    const result = await new Promise<NotificationPermission>((resolve) => {
+      const maybePromise = Notification.requestPermission((permission) => {
+        resolve(permission);
+      });
+      if (maybePromise && typeof maybePromise.then === "function") {
+        maybePromise.then(resolve, () => resolve(Notification.permission));
+      }
+    });
+    return result;
   } catch {
     return Notification.permission;
   }
@@ -58,45 +76,72 @@ export function buildSessionCompleteNotification(
 
 /**
  * Fires a 100% client-side local notification (zero push servers / network).
- * Prefers ServiceWorkerRegistration.showNotification when available for better
- * installed-PWA support, falling back cleanly to the Notification constructor.
+ *
+ * Uses the direct Window Notification constructor first (most reliable on desktop
+ * browsers including macOS Chrome/Safari/Firefox, where Service Worker
+ * showNotification is frequently suppressed by OS helper daemons), and falls
+ * back to an active ServiceWorkerRegistration.showNotification() on platforms
+ * such as Android Chrome where direct Notification construction is disallowed.
+ *
+ * Uses a unique per-dispatch tag so consecutive alerts always surface a visible
+ * banner instead of being silently replaced without re-notifying.
  */
 export async function showLocalNotification({
   title,
   body,
-  tag = "pomodoro-session",
+  tag,
 }: LocalNotificationPayload): Promise<boolean> {
   if (getNotificationPermission() !== "granted") {
     return false;
   }
 
-  const options: NotificationOptions = {
-    body,
-    icon: "/icon-192.png",
-    badge: "/icon-192.png",
-    tag,
-  };
+  const uniqueTag = tag ? `${tag}-${Date.now()}` : undefined;
 
-  if ("serviceWorker" in navigator) {
-    try {
-      const registration = await navigator.serviceWorker.getRegistration();
-      if (registration && typeof registration.showNotification === "function") {
-        await registration.showNotification(title, options);
-        return true;
-      }
-    } catch {
-      // Fall through to Window Notification constructor
-    }
-  }
-
+  // 1. Direct Window Notification API (reliable on desktop Chrome, Safari, Edge, Firefox)
   try {
-    const notification = new Notification(title, options);
+    const notification = new Notification(title, {
+      body,
+      icon: "/icon-192.png",
+      tag: uniqueTag,
+      silent: false,
+    });
     notification.onclick = () => {
       window.focus();
       notification.close();
     };
     return true;
   } catch {
-    return false;
+    // Expected on Android Chrome / mobile browsers where direct constructor throws TypeError
   }
+
+  // 2. Fallback to active Service Worker registration (required on Android Chrome / mobile PWAs)
+  if ("serviceWorker" in navigator) {
+    try {
+      const registration =
+        (await navigator.serviceWorker.getRegistration()) ??
+        (await Promise.race([
+          navigator.serviceWorker.ready,
+          new Promise<undefined>((resolve) =>
+            window.setTimeout(() => resolve(undefined), 1500)
+          ),
+        ]));
+
+      if (
+        registration?.active &&
+        typeof registration.showNotification === "function"
+      ) {
+        await registration.showNotification(title, {
+          body,
+          icon: "/icon-192.png",
+          badge: "/icon-192.png",
+          tag: uniqueTag,
+        });
+        return true;
+      }
+    } catch {
+      // Unable to dispatch via Service Worker
+    }
+  }
+
+  return false;
 }

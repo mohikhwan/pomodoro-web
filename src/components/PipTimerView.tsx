@@ -12,8 +12,8 @@ import {
 import { AmbientBackdrop } from "@/components/AmbientBackdrop";
 import type {
   BackdropId,
+  ResolvedAppearance,
   TaskItem,
-  ThemeAppearance,
   TimerMode,
 } from "@/types/pomodoro";
 
@@ -27,7 +27,7 @@ interface PipTimerViewProps {
   longBreakInterval: number;
   activeTask: TaskItem | null;
   backdrop: BackdropId;
-  appearance: ThemeAppearance;
+  appearance: ResolvedAppearance;
   onTogglePlay: () => void;
   onReset: () => void;
   onSkip: () => void;
@@ -95,11 +95,14 @@ export function PipTimerView({
       } else if (e.key === "3") {
         e.preventDefault();
         onSwitchMode("longBreak");
+      } else if (e.key === "m" || e.key === "M") {
+        e.preventDefault();
+        onReturnToTab();
       }
     };
     pipWindow.addEventListener("keydown", handleKeyDown);
     return () => pipWindow.removeEventListener("keydown", handleKeyDown);
-  }, [pipWindow, onTogglePlay, onReset, onSwitchMode]);
+  }, [pipWindow, onTogglePlay, onReset, onSwitchMode, onReturnToTab]);
 
   const clampedProgress = Math.min(1, Math.max(0, progress));
 

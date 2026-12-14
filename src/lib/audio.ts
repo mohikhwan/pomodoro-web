@@ -199,7 +199,7 @@ class OfflineAudioEngine {
   /**
    * Understated tactile micro-tap for primary timer buttons.
    */
-  public playClick(volume = 0.45): void {
+  public playClick(volume = 0.7): void {
     const ctx = this.getContext();
     if (!ctx || volume <= 0.001) return;
 
@@ -233,7 +233,7 @@ class OfflineAudioEngine {
   /**
    * Gentle, mode-distinct Liquid Glass harmonic cue on mode switch.
    */
-  public playModeSwitch(mode: TimerMode, volume = 0.45): void {
+  public playModeSwitch(mode: TimerMode, volume = 0.7): void {
     const ctx = this.getContext();
     if (!ctx || volume <= 0.001) return;
 

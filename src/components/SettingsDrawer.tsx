@@ -1,13 +1,14 @@
 "use client";
 
-import React from "react";
-import { Bell, Keyboard, Moon, RotateCcw, Sun } from "lucide-react";
+import React, { useState } from "react";
+import { Bell, Check, Keyboard, Monitor, Moon, RotateCcw, Sun } from "lucide-react";
 import { GlassDrawer } from "@/components/GlassDrawer";
 import { BACKDROP_OPTIONS } from "@/lib/defaults";
 import type { NotificationPermissionState } from "@/lib/notifications";
 import type {
   BackdropId,
   PomodoroSettings,
+  ResolvedAppearance,
   ThemeAppearance,
   TimerDurations,
 } from "@/types/pomodoro";
@@ -15,7 +16,9 @@ import type {
 interface SettingsDrawerProps {
   open: boolean;
   settings: PomodoroSettings;
+  resolvedAppearance: ResolvedAppearance;
   wakeLockSupported: boolean;
+  pipSupported: boolean;
   notificationPermission: NotificationPermissionState;
   onClose: () => void;
   onUpdateSettings: (patch: Partial<PomodoroSettings>) => void;
@@ -28,7 +31,9 @@ interface SettingsDrawerProps {
 export function SettingsDrawer({
   open,
   settings,
+  resolvedAppearance,
   wakeLockSupported,
+  pipSupported,
   notificationPermission,
   onClose,
   onUpdateSettings,
@@ -37,6 +42,8 @@ export function SettingsDrawer({
   onTestNotification,
   onResetDefaults,
 }: SettingsDrawerProps) {
+  const [testSent, setTestSent] = useState(false);
+
   const handleDurationChange = (
     key: keyof TimerDurations,
     raw: string,
@@ -155,7 +162,7 @@ export function SettingsDrawer({
             }
             className={`relative h-7 w-12 shrink-0 cursor-pointer rounded-full border transition-colors ${
               settings.autoStartNext
-                ? "liquid-glass-pill-active"
+                ? "liquid-glass-switch-on"
                 : "liquid-glass-pill"
             }`}
           >
@@ -195,7 +202,7 @@ export function SettingsDrawer({
                 : "cursor-pointer"
             } ${
               settings.keepScreenAwake && wakeLockSupported
-                ? "liquid-glass-pill-active"
+                ? "liquid-glass-switch-on"
                 : "liquid-glass-pill"
             }`}
           >
@@ -248,7 +255,7 @@ export function SettingsDrawer({
               } ${
                 settings.notificationsEnabled &&
                 notificationPermission === "granted"
-                  ? "liquid-glass-pill-active"
+                  ? "liquid-glass-switch-on"
                   : "liquid-glass-pill"
               }`}
             >
@@ -267,15 +274,29 @@ export function SettingsDrawer({
 
           {settings.notificationsEnabled &&
             notificationPermission === "granted" && (
-              <button
-                type="button"
-                onClick={onTestNotification}
-                className="liquid-glass-pill inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium"
-                style={{ color: "var(--fg-secondary)" }}
-              >
-                <Bell className="h-3.5 w-3.5" />
-                Send test notification
-              </button>
+              <div className="space-y-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onTestNotification();
+                    setTestSent(true);
+                  }}
+                  className="liquid-glass-pill inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium"
+                  style={{ color: "var(--fg-secondary)" }}
+                >
+                  <Bell className="h-3.5 w-3.5" />
+                  Send test notification
+                </button>
+                {testSent && (
+                  <p
+                    className="text-[11px] leading-snug"
+                    style={{ color: "var(--fg-muted)" }}
+                  >
+                    Sent. If no OS banner appeared, check your OS notification
+                    settings or Focus / Do Not Disturb mode for this browser.
+                  </p>
+                )}
+              </div>
             )}
         </div>
       </section>
@@ -285,18 +306,29 @@ export function SettingsDrawer({
         className="mb-6 pt-5"
         style={{ borderTop: "1px solid var(--glass-border-subtle)" }}
       >
-        <h3
-          className="mb-3 text-xs font-semibold tracking-wider uppercase"
-          style={{ color: "var(--fg-secondary)" }}
-        >
-          Liquid Glass Theme
-        </h3>
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h3
+            className="text-xs font-semibold tracking-wider uppercase"
+            style={{ color: "var(--fg-secondary)" }}
+          >
+            Liquid Glass Theme
+          </h3>
+          {settings.appearance === "auto" && (
+            <span
+              className="text-[11px] font-medium"
+              style={{ color: "var(--fg-muted)" }}
+            >
+              System ({resolvedAppearance === "dark" ? "Dark" : "Light"})
+            </span>
+          )}
+        </div>
 
-        <div className="mb-4 grid grid-cols-2 gap-2.5">
+        <div className="mb-4 grid grid-cols-3 gap-2">
           {(
             [
-              { id: "dark", label: "Dark Glass", icon: Moon },
-              { id: "light", label: "Light Glass", icon: Sun },
+              { id: "dark", label: "Dark", icon: Moon },
+              { id: "auto", label: "Auto", icon: Monitor },
+              { id: "light", label: "Light", icon: Sun },
             ] as Array<{
               id: ThemeAppearance;
               label: string;
@@ -308,14 +340,28 @@ export function SettingsDrawer({
               <button
                 key={id}
                 type="button"
+                aria-pressed={active}
                 onClick={() => onUpdateSettings({ appearance: id })}
-                className={`flex cursor-pointer items-center justify-center gap-2 rounded-2xl py-2.5 text-sm font-medium ${
-                  active ? "liquid-glass-pill-active" : "liquid-glass-pill"
+                className={`relative flex cursor-pointer items-center justify-center gap-1.5 rounded-2xl px-2.5 py-2.5 text-xs font-semibold sm:text-sm ${
+                  active ? "liquid-glass-option-selected" : "liquid-glass-pill"
                 }`}
-                style={{ color: "var(--fg-primary)" }}
+                style={{
+                  color: active ? "var(--fg-primary)" : "var(--fg-secondary)",
+                }}
               >
-                <Icon className="h-4 w-4" />
-                {label}
+                <Icon className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
+                <span>{label}</span>
+                {active && (
+                  <span
+                    className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full"
+                    style={{
+                      background: "var(--option-badge-bg)",
+                      color: "var(--option-badge-fg)",
+                    }}
+                  >
+                    <Check className="h-2.5 w-2.5 stroke-[3]" />
+                  </span>
+                )}
               </button>
             );
           })}
@@ -328,23 +374,46 @@ export function SettingsDrawer({
               <button
                 key={option.id}
                 type="button"
+                aria-pressed={selected}
                 onClick={() =>
                   onUpdateSettings({ backdrop: option.id as BackdropId })
                 }
-                className={`flex cursor-pointer items-center gap-3 rounded-2xl p-3 text-left ${
-                  selected ? "liquid-glass-pill-active" : "liquid-glass-pill"
+                className={`flex cursor-pointer items-center gap-2.5 rounded-2xl p-3 text-left ${
+                  selected
+                    ? "liquid-glass-option-selected"
+                    : "liquid-glass-pill"
                 }`}
               >
                 <span
-                  className="h-7 w-7 shrink-0 rounded-full border border-white/50 shadow-inner"
-                  style={{ background: option.swatch }}
+                  className="h-7 w-7 shrink-0 rounded-full border-2 shadow-inner"
+                  style={{
+                    background: option.swatch,
+                    borderColor: selected
+                      ? "var(--option-selected-border)"
+                      : "rgba(255, 255, 255, 0.5)",
+                  }}
                 />
                 <span
-                  className="text-sm font-medium"
-                  style={{ color: "var(--fg-primary)" }}
+                  className="min-w-0 flex-1 truncate text-sm font-medium"
+                  style={{
+                    color: selected
+                      ? "var(--fg-primary)"
+                      : "var(--fg-secondary)",
+                  }}
                 >
                   {option.label}
                 </span>
+                {selected && (
+                  <span
+                    className="flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full"
+                    style={{
+                      background: "var(--option-badge-bg)",
+                      color: "var(--option-badge-fg)",
+                    }}
+                  >
+                    <Check className="h-3 w-3 stroke-[3]" />
+                  </span>
+                )}
               </button>
             );
           })}
@@ -367,7 +436,9 @@ export function SettingsDrawer({
             ["Space", "Start or pause timer"],
             ["R", "Reset current session"],
             ["1 / 2 / 3", "Switch Focus / Short / Long"],
+            ["T", "Toggle Focus Tasks"],
             ["F", "Toggle Fullscreen Zen Mode"],
+            ...(pipSupported ? [["M", "Toggle mini PiP timer"]] : []),
             ["Esc", "Close drawer or exit Zen Mode"],
           ].map(([keys, desc]) => (
             <div key={keys} className="flex items-center justify-between">

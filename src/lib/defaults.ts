@@ -28,8 +28,8 @@ export const DEFAULT_SETTINGS: PomodoroSettings = {
     tickEnabled: false,
     tickFocusOnly: true,
     tickVolume: 0.35,
-    uiSoundsEnabled: false,
-    uiSoundsVolume: 0.45,
+    uiSoundsEnabled: true,
+    uiSoundsVolume: 0.7,
   },
 };
 

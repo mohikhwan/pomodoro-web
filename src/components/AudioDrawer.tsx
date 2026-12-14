@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Clock, MousePointerClick, Play, Volume2, VolumeX, Waves } from "lucide-react";
+import { Check, Clock, MousePointerClick, Play, Volume2, VolumeX, Waves } from "lucide-react";
 import { GlassDrawer } from "@/components/GlassDrawer";
 import { AMBIENT_OPTIONS, CHIME_OPTIONS } from "@/lib/defaults";
 import type { AmbientSoundId, AudioSettings, ChimeId } from "@/types/pomodoro";
@@ -58,18 +58,38 @@ export function AudioDrawer({
               <button
                 key={option.id}
                 type="button"
+                aria-pressed={selected}
                 onClick={() =>
                   onUpdateAudio({ ambientId: option.id as AmbientSoundId })
                 }
-                className={`cursor-pointer rounded-2xl p-3.5 text-left transition-all ${
-                  selected ? "liquid-glass-pill-active" : "liquid-glass-pill"
+                className={`relative cursor-pointer rounded-2xl p-3.5 text-left transition-all ${
+                  selected
+                    ? "liquid-glass-option-selected"
+                    : "liquid-glass-pill"
                 }`}
               >
-                <div
-                  className="text-sm font-medium"
-                  style={{ color: "var(--fg-primary)" }}
-                >
-                  {option.label}
+                <div className="flex items-center justify-between gap-2">
+                  <div
+                    className="text-sm font-semibold"
+                    style={{
+                      color: selected
+                        ? "var(--fg-primary)"
+                        : "var(--fg-secondary)",
+                    }}
+                  >
+                    {option.label}
+                  </div>
+                  {selected && (
+                    <span
+                      className="flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full"
+                      style={{
+                        background: "var(--option-badge-bg)",
+                        color: "var(--option-badge-fg)",
+                      }}
+                    >
+                      <Check className="h-3 w-3 stroke-[3]" />
+                    </span>
+                  )}
                 </div>
                 <div
                   className="mt-0.5 text-[11px] leading-snug"
@@ -131,7 +151,7 @@ export function AudioDrawer({
             aria-checked={audio.chimeEnabled}
             onClick={() => onUpdateAudio({ chimeEnabled: !audio.chimeEnabled })}
             className={`relative h-7 w-12 cursor-pointer rounded-full border transition-colors ${
-              audio.chimeEnabled ? "liquid-glass-pill-active" : "liquid-glass-pill"
+              audio.chimeEnabled ? "liquid-glass-switch-on" : "liquid-glass-pill"
             }`}
           >
             <span
@@ -156,28 +176,48 @@ export function AudioDrawer({
               <div
                 key={chime.id}
                 className={`flex items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 ${
-                  selected ? "liquid-glass-pill-active" : "liquid-glass-pill"
+                  selected
+                    ? "liquid-glass-option-selected"
+                    : "liquid-glass-pill"
                 }`}
               >
                 <button
                   type="button"
+                  aria-pressed={selected}
                   onClick={() => {
                     onUpdateAudio({ chimeId: chime.id });
                     onPreviewChime(chime.id);
                   }}
-                  className="flex-1 cursor-pointer text-left"
+                  className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left"
                 >
-                  <div
-                    className="text-sm font-medium"
-                    style={{ color: "var(--fg-primary)" }}
-                  >
-                    {chime.label}
-                  </div>
-                  <div
-                    className="text-[11px]"
-                    style={{ color: "var(--fg-secondary)" }}
-                  >
-                    {chime.description}
+                  {selected && (
+                    <span
+                      className="flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full"
+                      style={{
+                        background: "var(--option-badge-bg)",
+                        color: "var(--option-badge-fg)",
+                      }}
+                    >
+                      <Check className="h-3 w-3 stroke-[3]" />
+                    </span>
+                  )}
+                  <div className="min-w-0">
+                    <div
+                      className="text-sm font-semibold"
+                      style={{
+                        color: selected
+                          ? "var(--fg-primary)"
+                          : "var(--fg-secondary)",
+                      }}
+                    >
+                      {chime.label}
+                    </div>
+                    <div
+                      className="text-[11px]"
+                      style={{ color: "var(--fg-secondary)" }}
+                    >
+                      {chime.description}
+                    </div>
                   </div>
                 </button>
                 <button
@@ -242,7 +282,7 @@ export function AudioDrawer({
               if (next) onPreviewTick();
             }}
             className={`relative h-7 w-12 cursor-pointer rounded-full border transition-colors ${
-              audio.tickEnabled ? "liquid-glass-pill-active" : "liquid-glass-pill"
+              audio.tickEnabled ? "liquid-glass-switch-on" : "liquid-glass-pill"
             }`}
           >
             <span
@@ -278,11 +318,14 @@ export function AudioDrawer({
                   <button
                     key={opt.label}
                     type="button"
+                    aria-pressed={selected}
                     onClick={() =>
                       onUpdateAudio({ tickFocusOnly: opt.focusOnly })
                     }
-                    className={`cursor-pointer rounded-full px-2.5 py-1.5 text-xs font-medium transition-all ${
-                      selected ? "liquid-glass-pill-active" : "hover:opacity-90"
+                    className={`cursor-pointer rounded-full px-2.5 py-1.5 text-xs font-semibold transition-all ${
+                      selected
+                        ? "liquid-glass-option-selected"
+                        : "hover:opacity-90"
                     }`}
                     style={{
                       color: selected
@@ -358,7 +401,7 @@ export function AudioDrawer({
             }}
             className={`relative h-7 w-12 cursor-pointer rounded-full border transition-colors ${
               audio.uiSoundsEnabled
-                ? "liquid-glass-pill-active"
+                ? "liquid-glass-switch-on"
                 : "liquid-glass-pill"
             }`}
           >

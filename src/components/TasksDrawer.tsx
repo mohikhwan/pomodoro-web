@@ -93,7 +93,9 @@ export function TasksDrawer({
               <div
                 key={task.id}
                 className={`group flex items-center gap-3 rounded-2xl px-3.5 py-3 transition-all ${
-                  isActive ? "liquid-glass-pill-active" : "liquid-glass-pill"
+                  isActive
+                    ? "liquid-glass-option-selected"
+                    : "liquid-glass-pill"
                 }`}
               >
                 <button
@@ -104,11 +106,11 @@ export function TasksDrawer({
                       ? `Mark "${task.title}" incomplete`
                       : `Mark "${task.title}" complete`
                   }
-                  className="flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors"
+                  className="flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 transition-colors"
                   style={{
                     borderColor: task.completed
                       ? "var(--accent-short)"
-                      : "var(--glass-border)",
+                      : "var(--fg-muted)",
                     background: task.completed
                       ? "var(--accent-short)"
                       : "transparent",
@@ -120,25 +122,33 @@ export function TasksDrawer({
 
                 <button
                   type="button"
+                  aria-pressed={isActive}
                   onClick={() =>
                     onSelectActiveTask(isActive ? null : task.id)
                   }
                   className="min-w-0 flex-1 cursor-pointer text-left"
                 >
                   <p
-                    className={`truncate text-sm font-medium ${
-                      task.completed ? "line-through opacity-55" : ""
-                    }`}
-                    style={{ color: "var(--fg-primary)" }}
+                    className={`truncate text-sm ${
+                      isActive ? "font-semibold" : "font-medium"
+                    } ${task.completed ? "line-through opacity-55" : ""}`}
+                    style={{
+                      color: isActive
+                        ? "var(--fg-primary)"
+                        : "var(--fg-secondary)",
+                    }}
                   >
                     {task.title}
                   </p>
                   {isActive && (
                     <span
-                      className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium"
-                      style={{ color: "var(--accent-focus)" }}
+                      className="mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold tracking-wide"
+                      style={{
+                        background: "var(--option-badge-bg)",
+                        color: "var(--option-badge-fg)",
+                      }}
                     >
-                      <Target className="h-3 w-3" /> Active focus
+                      <Target className="h-2.5 w-2.5" /> Active focus
                     </span>
                   )}
                 </button>

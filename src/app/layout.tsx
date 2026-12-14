@@ -34,7 +34,10 @@ const APPEARANCE_BOOT_SCRIPT = `
     if (raw) {
       var parsed = JSON.parse(raw);
       var app = parsed && parsed.settings && parsed.settings.appearance;
-      if (app === 'light' || app === 'dark') {
+      if (app === 'auto') {
+        var isLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+        document.documentElement.dataset.appearance = isLight ? 'light' : 'dark';
+      } else if (app === 'light' || app === 'dark') {
         document.documentElement.dataset.appearance = app;
       }
     }

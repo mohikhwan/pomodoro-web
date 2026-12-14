@@ -10,7 +10,7 @@ import type {
 
 const STORAGE_KEY = "pomodoro.liquid.v1";
 
-const VALID_APPEARANCES: ThemeAppearance[] = ["dark", "light"];
+const VALID_APPEARANCES: ThemeAppearance[] = ["dark", "auto", "light"];
 const VALID_BACKDROPS: BackdropId[] = ["aurora", "ocean", "dusk", "minimal"];
 const VALID_CHIMES: ChimeId[] = ["glass", "bell", "marimba", "gong"];
 const VALID_AMBIENT: AmbientSoundId[] = ["none", "rain", "brown", "pink"];

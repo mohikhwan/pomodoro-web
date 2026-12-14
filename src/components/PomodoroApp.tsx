@@ -3,10 +3,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
+  Bell,
   CheckCircle2,
   ListTodo,
   Maximize2,
   Minimize2,
+  Monitor,
   Moon,
   Pause,
   PictureInPicture2,
@@ -19,6 +21,7 @@ import {
   Target,
   Volume2,
   WifiOff,
+  X,
 } from "lucide-react";
 import { AmbientBackdrop } from "@/components/AmbientBackdrop";
 import { AudioDrawer } from "@/components/AudioDrawer";
@@ -30,6 +33,7 @@ import { TasksDrawer } from "@/components/TasksDrawer";
 import { TimerRing } from "@/components/TimerRing";
 import { usePictureInPicture } from "@/hooks/usePictureInPicture";
 import { usePomodoroTimer } from "@/hooks/usePomodoroTimer";
+import { useResolvedAppearance } from "@/hooks/useResolvedAppearance";
 import { useTabIndicator } from "@/hooks/useTabIndicator";
 import { useWakeLock } from "@/hooks/useWakeLock";
 import { useZenMode } from "@/hooks/useZenMode";
@@ -40,6 +44,7 @@ import {
   getNotificationPermission,
   requestNotificationPermission,
   showLocalNotification,
+  type LocalNotificationPayload,
   type NotificationPermissionState,
 } from "@/lib/notifications";
 import { loadPersistedState, savePersistedState } from "@/lib/storage";
@@ -64,7 +69,29 @@ export function PomodoroApp() {
   );
   const [notificationPermission, setNotificationPermission] =
     useState<NotificationPermissionState>("unsupported");
+  const [toastBanner, setToastBanner] =
+    useState<LocalNotificationPayload | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
   const [isOffline, setIsOffline] = useState(false);
+
+  const triggerInAppBanner = useCallback((payload: LocalNotificationPayload) => {
+    setToastBanner(payload);
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setToastBanner(null);
+      toastTimerRef.current = null;
+    }, 5500);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
 
   // Hydrate persisted state from localStorage once on mount
   useEffect(() => {
@@ -79,17 +106,19 @@ export function PomodoroApp() {
     savePersistedState(appState);
   }, [appState, hydrated]);
 
-  // Sync appearance theme attribute & meta theme-color
+  const resolvedAppearance = useResolvedAppearance(appState.settings.appearance);
+
+  // Sync resolved appearance theme attribute & meta theme-color
   useEffect(() => {
-    document.documentElement.dataset.appearance = appState.settings.appearance;
+    document.documentElement.dataset.appearance = resolvedAppearance;
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) {
       meta.setAttribute(
         "content",
-        appState.settings.appearance === "dark" ? "#070b14" : "#e0f2fe"
+        resolvedAppearance === "dark" ? "#070b14" : "#e0f2fe"
       );
     }
-  }, [appState.settings.appearance]);
+  }, [resolvedAppearance]);
 
   // Register offline Service Worker & monitor connectivity status
   useEffect(() => {
@@ -147,6 +176,7 @@ export function PomodoroApp() {
           settings.durations[nextMode],
           activeTask?.title ?? null
         );
+        triggerInAppBanner(payload);
         void showLocalNotification(payload);
       }
     },
@@ -157,6 +187,7 @@ export function PomodoroApp() {
       settings.notificationsEnabled,
       settings.durations,
       activeTask?.title,
+      triggerInAppBanner,
     ]
   );
 
@@ -180,7 +211,7 @@ export function PomodoroApp() {
   });
 
   // Document Picture-in-Picture floating mini timer window
-  const pip = usePictureInPicture({ appearance: settings.appearance });
+  const pip = usePictureInPicture({ appearance: resolvedAppearance });
 
   // Fullscreen Zen Mode
   const zen = useZenMode();
@@ -432,6 +463,20 @@ export function PomodoroApp() {
     }
   }, [timer.isRunning, pendingModeSwitch]);
 
+  // Warn before closing/reloading the window when a timer session is active or paused mid-session
+  const hasActiveSession = timer.isRunning || !timer.isFresh;
+  useEffect(() => {
+    if (!hasActiveSession) return;
+
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [hasActiveSession]);
+
   // Global keyboard shortcuts (Space, R, 1, 2, 3)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -448,7 +493,17 @@ export function PomodoroApp() {
         return;
       }
 
-      if (activeDrawer !== "none" || pendingModeSwitch !== null) return;
+      if (pendingModeSwitch !== null) return;
+
+      if (e.key === "t" || e.key === "T") {
+        if (activeDrawer === "none" || activeDrawer === "tasks") {
+          e.preventDefault();
+          setActiveDrawer((prev) => (prev === "tasks" ? "none" : "tasks"));
+        }
+        return;
+      }
+
+      if (activeDrawer !== "none") return;
 
       if (e.code === "Space") {
         e.preventDefault();
@@ -468,6 +523,9 @@ export function PomodoroApp() {
       } else if (e.key === "f" || e.key === "F") {
         e.preventDefault();
         handleToggleZen();
+      } else if ((e.key === "m" || e.key === "M") && pip.isSupported) {
+        e.preventDefault();
+        pip.toggle();
       } else if (e.key === "Escape" && zen.isZenMode) {
         e.preventDefault();
         zen.exit();
@@ -483,6 +541,7 @@ export function PomodoroApp() {
     handleResetTimer,
     requestModeSwitch,
     handleToggleZen,
+    pip,
     zen,
   ]);
 
@@ -516,17 +575,19 @@ export function PomodoroApp() {
   }, [settings.notificationsEnabled, updateSettings]);
 
   const handleTestNotification = useCallback(() => {
-    void showLocalNotification({
+    const payload: LocalNotificationPayload = {
       title: "Pomodoro notifications active",
       body: "You will be notified locally when sessions finish — even offline.",
       tag: "pomodoro-test",
-    });
-  }, []);
+    };
+    triggerInAppBanner(payload);
+    void showLocalNotification(payload);
+  }, [triggerInAppBanner]);
 
-  const toggleAppearance = () => {
-    updateSettings({
-      appearance: settings.appearance === "dark" ? "light" : "dark",
-    });
+  const cycleAppearance = () => {
+    const order = ["dark", "auto", "light"] as const;
+    const nextIndex = (order.indexOf(settings.appearance) + 1) % order.length;
+    updateSettings({ appearance: order[nextIndex] });
   };
 
   return (
@@ -534,9 +595,54 @@ export function PomodoroApp() {
       <LiquidGlassFilter />
       <AmbientBackdrop
         backdrop={settings.backdrop}
-        appearance={settings.appearance}
+        appearance={resolvedAppearance}
         mode={timer.mode}
       />
+
+      {/* In-app Liquid Glass Notification Banner */}
+      {toastBanner && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-5 left-1/2 z-[60] w-[calc(100%-2rem)] max-w-sm -translate-x-1/2"
+        >
+          <div className="liquid-glass-drawer flex items-start gap-3 rounded-2xl px-4 py-3">
+            <div
+              className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl"
+              style={{
+                background: "var(--glass-pill-bg)",
+                border: "1px solid var(--glass-border-subtle)",
+                color: "var(--accent-focus)",
+              }}
+            >
+              <Bell className="h-4 w-4" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div
+                className="text-xs font-semibold"
+                style={{ color: "var(--fg-primary)" }}
+              >
+                {toastBanner.title}
+              </div>
+              <div
+                className="mt-0.5 text-xs leading-snug"
+                style={{ color: "var(--fg-secondary)" }}
+              >
+                {toastBanner.body}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setToastBanner(null)}
+              aria-label="Dismiss notification"
+              className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full opacity-70 hover:opacity-100"
+              style={{ color: "var(--fg-secondary)" }}
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Top Glass Header (hidden in Zen Mode) */}
       {!zen.isZenMode && (
@@ -579,17 +685,22 @@ export function PomodoroApp() {
         <nav aria-label="Workspace controls" className="flex items-center gap-2">
           <button
             type="button"
-            onClick={toggleAppearance}
-            aria-label={`Switch to ${
-              settings.appearance === "dark" ? "light" : "dark"
-            } glass mode`}
+            onClick={cycleAppearance}
+            aria-label={`Theme: ${settings.appearance}. Click to switch theme mode`}
+            title={
+              settings.appearance === "auto"
+                ? `Theme: Auto (${resolvedAppearance === "dark" ? "Dark" : "Light"})`
+                : `Theme: ${settings.appearance === "dark" ? "Dark" : "Light"}`
+            }
             className="liquid-glass-pill flex h-10 w-10 cursor-pointer items-center justify-center rounded-full"
             style={{ color: "var(--fg-primary)" }}
           >
-            {settings.appearance === "dark" ? (
-              <Sun className="h-4 w-4" />
-            ) : (
+            {settings.appearance === "auto" ? (
+              <Monitor className="h-4 w-4" />
+            ) : settings.appearance === "dark" ? (
               <Moon className="h-4 w-4" />
+            ) : (
+              <Sun className="h-4 w-4" />
             )}
           </button>
 
@@ -620,6 +731,7 @@ export function PomodoroApp() {
             type="button"
             onClick={() => setActiveDrawer("tasks")}
             aria-label="Open focus tasks"
+            title="Tasks (T)"
             className="liquid-glass-pill relative flex h-10 cursor-pointer items-center gap-2 rounded-full px-3.5 text-xs font-medium"
             style={{ color: "var(--fg-primary)" }}
           >
@@ -649,8 +761,8 @@ export function PomodoroApp() {
               }
               title={
                 pip.isOpen
-                  ? "Close mini timer (PiP)"
-                  : "Pop out mini timer (PiP)"
+                  ? "Close mini timer (M)"
+                  : "Pop out mini timer (M)"
               }
               className={`relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full ${
                 pip.isOpen ? "liquid-glass-pill-active" : "liquid-glass-pill"
@@ -955,7 +1067,8 @@ export function PomodoroApp() {
           className="hidden sm:inline"
           style={{ color: "var(--fg-muted)" }}
         >
-          Space Start/Pause · R Reset · 1–3 Mode · F Zen
+          Space Start/Pause · R Reset · 1–3 Mode · T Tasks · F Zen
+          {pip.isSupported ? " · M Mini" : ""}
         </span>
         {wakeLock.isLocked && (
           <span
@@ -1004,7 +1117,9 @@ export function PomodoroApp() {
       <SettingsDrawer
         open={activeDrawer === "settings"}
         settings={settings}
+        resolvedAppearance={resolvedAppearance}
         wakeLockSupported={wakeLock.isSupported}
+        pipSupported={pip.isSupported}
         notificationPermission={notificationPermission}
         onClose={() => setActiveDrawer("none")}
         onUpdateSettings={updateSettings}
@@ -1039,7 +1154,7 @@ export function PomodoroApp() {
             longBreakInterval={settings.longBreakInterval}
             activeTask={activeTask}
             backdrop={settings.backdrop}
-            appearance={settings.appearance}
+            appearance={resolvedAppearance}
             onTogglePlay={handleToggleTimer}
             onReset={handleResetTimer}
             onSkip={handleSkipTimer}

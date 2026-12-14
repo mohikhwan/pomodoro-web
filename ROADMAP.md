@@ -11,6 +11,7 @@ This document outlines possible features and enhancements designed to fit natura
 - [x] **Local Browser Notifications** ([#4](https://github.com/mohikhwan/pomodoro-web/issues/4)): Opt-in client-side `Notification` API / Service Worker alerts on session completion with test notification trigger, permission state feedback, and `notificationclick` window focus (`src/lib/notifications.ts`).
 - [x] **Subtle Timer Ticking & Interaction Audio** ([#9](https://github.com/mohikhwan/pomodoro-web/issues/9)): Optional offline Web Audio synthesized timepiece tick (Focus-only or all sessions, burst-guarded) and subtle tactile feedback for primary timer controls and mode switches (`src/lib/audio.ts`, `src/components/AudioDrawer.tsx`).
 - [x] **Fullscreen Zen Mode (`F` shortcut)** ([#6](https://github.com/mohikhwan/pomodoro-web/issues/6)): Distraction-free centered Zen stage with Fullscreen API sync + graceful in-page fallback, enlarged luminous timer ring, and auto-hiding floating playback controls (`src/hooks/useZenMode.ts`, `src/components/PomodoroApp.tsx`).
+- [x] **Adaptive System Theme (`Auto`)**: Third glass appearance option positioned between Dark and Light that tracks `prefers-color-scheme` live across the main UI, animated backdrops, flash-free boot script, and Document PiP window (`src/hooks/useResolvedAppearance.ts`, `src/components/SettingsDrawer.tsx`).
 
 ---
 
@@ -38,7 +39,6 @@ This document outlines possible features and enhancements designed to fit natura
 ## 5. Liquid Glass Visual & Motion Polish
 - **Interactive Pointer Specular Sheen:** Subtle radial highlight on the main glass card that tracks pointer/device tilt (`DeviceOrientationEvent` on mobile) for physical glass realism.
 - **Custom User Wallpaper Backdrop:** Allow picking a local image file (stored locally via `IndexedDB` / Blob URL) to sit behind the Liquid Glass surfaces.
-- **Adaptive System Theme (`Auto`):** Third appearance option alongside Light and Dark that follows `prefers-color-scheme` automatically.
 - **Breathing Guide on Breaks:** During Short/Long Breaks, gently pulse the inner glass halo in a calm `4-4-4-4` box-breathing rhythm.
 
 ## 6. PWA & Cross-Device Quality of Life

@@ -71,18 +71,29 @@ export function ModeSwitchDialog({
         onClick={onCancel}
       />
 
-      {/* Liquid Glass Alert Card */}
-      <div className="liquid-glass-drawer relative z-10 w-full max-w-[360px] rounded-[30px] p-6 text-center">
+      {/* Liquid Glass Subtle Red Alert Card */}
+      <div className="liquid-glass-alert-danger relative z-10 w-full max-w-[368px] rounded-[30px] p-6 text-center">
         <div
-          className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl"
+          className="mx-auto mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl"
           style={{
-            background: "var(--glass-pill-bg)",
-            border: "1px solid var(--glass-border)",
-            color: "var(--accent-focus)",
+            background: "var(--alert-danger-badge-bg)",
+            border: "1px solid var(--alert-danger-border)",
+            color: "var(--alert-danger-accent)",
           }}
         >
           <AlertTriangle className="h-5 w-5" />
         </div>
+
+        <span
+          className="mb-2 inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold tracking-wide uppercase"
+          style={{
+            background: "var(--alert-danger-badge-bg)",
+            border: "1px solid var(--alert-danger-border)",
+            color: "var(--alert-danger-accent)",
+          }}
+        >
+          Session Running
+        </span>
 
         <h2
           id="mode-switch-title"
@@ -100,8 +111,11 @@ export function ModeSwitchDialog({
           Your current <strong style={{ color: "var(--fg-primary)" }}>{currentLabel}</strong>{" "}
           session still has{" "}
           <span
-            className="tabular-nums font-semibold"
-            style={{ color: "var(--fg-primary)" }}
+            className="tabular-nums inline-block rounded-md px-1.5 py-0.5 font-semibold"
+            style={{
+              background: "var(--alert-danger-badge-bg)",
+              color: "var(--alert-danger-accent)",
+            }}
           >
             {formattedTime}
           </span>{" "}
@@ -122,8 +136,7 @@ export function ModeSwitchDialog({
           <button
             type="button"
             onClick={onConfirm}
-            className="liquid-glass-cta cursor-pointer rounded-2xl px-4 py-2.5 text-sm font-semibold"
-            style={{ color: "var(--fg-primary)" }}
+            className="liquid-glass-cta-danger cursor-pointer rounded-2xl px-4 py-2.5 text-sm font-semibold"
           >
             Switch Mode
           </button>

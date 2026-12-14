@@ -1,11 +1,11 @@
 "use client";
 
 import React from "react";
-import type { BackdropId, ThemeAppearance, TimerMode } from "@/types/pomodoro";
+import type { BackdropId, ResolvedAppearance, TimerMode } from "@/types/pomodoro";
 
 interface AmbientBackdropProps {
   backdrop: BackdropId;
-  appearance: ThemeAppearance;
+  appearance: ResolvedAppearance;
   mode: TimerMode;
 }
 
@@ -17,7 +17,7 @@ interface BackdropPalette {
   orb4: string;
 }
 
-const PALETTES: Record<ThemeAppearance, Record<BackdropId, BackdropPalette>> = {
+const PALETTES: Record<ResolvedAppearance, Record<BackdropId, BackdropPalette>> = {
   dark: {
     aurora: {
       base: "radial-gradient(120% 100% at 50% 0%, #0d1f2d 0%, #070b14 68%, #04060b 100%)",

@@ -1,6 +1,8 @@
 export type TimerMode = "focus" | "shortBreak" | "longBreak";
 
-export type ThemeAppearance = "dark" | "light";
+export type ResolvedAppearance = "dark" | "light";
+
+export type ThemeAppearance = ResolvedAppearance | "auto";
 
 export type BackdropId = "aurora" | "ocean" | "dusk" | "minimal";
 
