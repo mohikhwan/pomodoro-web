@@ -428,11 +428,13 @@ export function PomodoroApp() {
     audioEngine.playClick(settings.audio.uiSoundsVolume);
   }, [settings.audio.uiSoundsVolume]);
 
-  // Guard mode switching while a session is actively running
+  const hasActiveSession = timer.isRunning || !timer.isFresh;
+
+  // Guard mode switching while a session is running or paused mid-session
   const requestModeSwitch = useCallback(
     (nextMode: TimerMode) => {
       if (nextMode === timer.mode) return;
-      if (timer.isRunning) {
+      if (hasActiveSession) {
         setPendingModeSwitch(nextMode);
         if (pip.isOpen) {
           window.focus();
@@ -442,7 +444,7 @@ export function PomodoroApp() {
       playUiModeSwitch(nextMode);
       timer.switchMode(nextMode);
     },
-    [timer, pip.isOpen, playUiModeSwitch]
+    [timer, hasActiveSession, pip.isOpen, playUiModeSwitch]
   );
 
   const confirmModeSwitch = useCallback(() => {
@@ -456,15 +458,14 @@ export function PomodoroApp() {
     setPendingModeSwitch(null);
   }, []);
 
-  // Dismiss stale confirmation alert if the running timer stops or completes naturally
+  // Dismiss stale confirmation alert if the session completes or resets to idle
   useEffect(() => {
-    if (!timer.isRunning && pendingModeSwitch !== null) {
+    if (!hasActiveSession && pendingModeSwitch !== null) {
       setPendingModeSwitch(null);
     }
-  }, [timer.isRunning, pendingModeSwitch]);
+  }, [hasActiveSession, pendingModeSwitch]);
 
   // Warn before closing/reloading the window when a timer session is active or paused mid-session
-  const hasActiveSession = timer.isRunning || !timer.isFresh;
   useEffect(() => {
     if (!hasActiveSession) return;
 
@@ -1129,12 +1130,13 @@ export function PomodoroApp() {
         onResetDefaults={resetDefaultSettings}
       />
 
-      {/* Running-Session Mode Switch Confirmation Alert */}
+      {/* Active-Session Mode Switch Confirmation Alert */}
       <ModeSwitchDialog
         open={pendingModeSwitch !== null}
         currentMode={timer.mode}
         targetMode={pendingModeSwitch}
         formattedTime={timer.formattedTime}
+        isRunning={timer.isRunning}
         onCancel={cancelModeSwitch}
         onConfirm={confirmModeSwitch}
       />

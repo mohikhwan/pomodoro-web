@@ -223,6 +223,33 @@ body {
     inset 0 -1px 1px var(--glass-highlight-edge);
 }
 
+/* Responsive slide animation: bottom sheet on mobile, right drawer on desktop */
+.glass-drawer-panel {
+  transform: translate3d(0, 100%, 0);
+  opacity: 0;
+  transition:
+    transform 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 260ms ease;
+  will-change: transform, opacity;
+}
+
+@media (min-width: 640px) {
+  .glass-drawer-panel {
+    transform: translate3d(calc(100% + 2.5rem), 0, 0);
+  }
+}
+
+.glass-drawer-panel[data-state="open"] {
+  transform: translate3d(0, 0, 0);
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glass-drawer-panel {
+    transition: none;
+  }
+}
+
 /* Tactile glass pill / control */
 .liquid-glass-pill {
   background: var(--glass-pill-bg);

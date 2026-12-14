@@ -9,6 +9,7 @@ interface ModeSwitchDialogProps {
   currentMode: TimerMode;
   targetMode: TimerMode | null;
   formattedTime: string;
+  isRunning: boolean;
   onCancel: () => void;
   onConfirm: () => void;
 }
@@ -24,6 +25,7 @@ export function ModeSwitchDialog({
   currentMode,
   targetMode,
   formattedTime,
+  isRunning,
   onCancel,
   onConfirm,
 }: ModeSwitchDialogProps) {
@@ -92,7 +94,7 @@ export function ModeSwitchDialog({
             color: "var(--alert-danger-accent)",
           }}
         >
-          Session Running
+          {isRunning ? "Session Running" : "Session Paused"}
         </span>
 
         <h2
@@ -109,7 +111,7 @@ export function ModeSwitchDialog({
           style={{ color: "var(--fg-secondary)" }}
         >
           Your current <strong style={{ color: "var(--fg-primary)" }}>{currentLabel}</strong>{" "}
-          session still has{" "}
+          session {isRunning ? "still has" : "is paused with"}{" "}
           <span
             className="tabular-nums inline-block rounded-md px-1.5 py-0.5 font-semibold"
             style={{
@@ -119,7 +121,7 @@ export function ModeSwitchDialog({
           >
             {formattedTime}
           </span>{" "}
-          left. Switching modes will stop and reset the timer.
+          left. Switching modes will {isRunning ? "stop and reset" : "reset"} the timer.
         </p>
 
         <div className="mt-6 grid grid-cols-2 gap-2.5">
