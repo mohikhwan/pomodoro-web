@@ -5,6 +5,8 @@ import { createPortal } from "react-dom";
 import {
   CheckCircle2,
   ListTodo,
+  Maximize2,
+  Minimize2,
   Moon,
   Pause,
   PictureInPicture2,
@@ -30,6 +32,7 @@ import { usePictureInPicture } from "@/hooks/usePictureInPicture";
 import { usePomodoroTimer } from "@/hooks/usePomodoroTimer";
 import { useTabIndicator } from "@/hooks/useTabIndicator";
 import { useWakeLock } from "@/hooks/useWakeLock";
+import { useZenMode } from "@/hooks/useZenMode";
 import { audioEngine } from "@/lib/audio";
 import { DEFAULT_PERSISTED_STATE, DEFAULT_SETTINGS, TIMER_MODES } from "@/lib/defaults";
 import {
@@ -178,6 +181,18 @@ export function PomodoroApp() {
 
   // Document Picture-in-Picture floating mini timer window
   const pip = usePictureInPicture({ appearance: settings.appearance });
+
+  // Fullscreen Zen Mode
+  const zen = useZenMode();
+
+  const handleToggleZen = useCallback(() => {
+    if (!zen.isZenMode) {
+      setActiveDrawer("none");
+      void zen.enter();
+    } else {
+      zen.exit();
+    }
+  }, [zen]);
 
   const playUiClick = useCallback(() => {
     if (!settings.audio.uiSoundsEnabled) return;
@@ -450,6 +465,12 @@ export function PomodoroApp() {
       } else if (e.key === "3") {
         e.preventDefault();
         requestModeSwitch("longBreak");
+      } else if (e.key === "f" || e.key === "F") {
+        e.preventDefault();
+        handleToggleZen();
+      } else if (e.key === "Escape" && zen.isZenMode) {
+        e.preventDefault();
+        zen.exit();
       }
     };
 
@@ -461,6 +482,8 @@ export function PomodoroApp() {
     handleToggleTimer,
     handleResetTimer,
     requestModeSwitch,
+    handleToggleZen,
+    zen,
   ]);
 
   const openTasksCount = useMemo(
@@ -515,7 +538,8 @@ export function PomodoroApp() {
         mode={timer.mode}
       />
 
-      {/* Top Glass Header */}
+      {/* Top Glass Header (hidden in Zen Mode) */}
+      {!zen.isZenMode && (
       <header className="mx-auto flex w-full max-w-2xl items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <div className="liquid-glass-pill flex items-center gap-2 rounded-full px-4 py-2">
@@ -645,6 +669,17 @@ export function PomodoroApp() {
 
           <button
             type="button"
+            onClick={handleToggleZen}
+            aria-label="Enter Fullscreen Zen Mode"
+            title="Zen Mode (F)"
+            className="liquid-glass-pill flex h-10 w-10 cursor-pointer items-center justify-center rounded-full"
+            style={{ color: "var(--fg-primary)" }}
+          >
+            <Maximize2 className="h-4 w-4" />
+          </button>
+
+          <button
+            type="button"
             onClick={() => setActiveDrawer("settings")}
             aria-label="Open settings"
             className="liquid-glass-pill flex h-10 w-10 cursor-pointer items-center justify-center rounded-full"
@@ -654,8 +689,119 @@ export function PomodoroApp() {
           </button>
         </nav>
       </header>
+      )}
 
-      {/* Main Centered Liquid Glass Timer Card */}
+      {/* Zen Mode Floating Exit Pill */}
+      {zen.isZenMode && (
+        <div
+          className={`fixed top-5 right-5 z-30 transition-all duration-300 motion-reduce:transition-none sm:top-7 sm:right-7 ${
+            zen.controlsVisible
+              ? "translate-y-0 opacity-100"
+              : "pointer-events-none -translate-y-1 opacity-0"
+          }`}
+        >
+          <button
+            type="button"
+            onClick={zen.exit}
+            aria-label="Exit Zen Mode"
+            title="Exit Zen Mode (Esc or F)"
+            className="liquid-glass-pill inline-flex cursor-pointer items-center gap-2 rounded-full px-3.5 py-2 text-xs font-medium"
+            style={{ color: "var(--fg-primary)" }}
+          >
+            <Minimize2 className="h-3.5 w-3.5" />
+            <span>Exit Zen</span>
+          </button>
+        </div>
+      )}
+
+      {/* Main Centered Timer Stage */}
+      {zen.isZenMode ? (
+        <main
+          aria-label="Zen Mode Pomodoro timer"
+          className="mx-auto flex w-full max-w-xl flex-1 flex-col items-center justify-center py-6"
+        >
+          {activeTask && (
+            <div
+              className="liquid-glass-pill mb-6 inline-flex max-w-[90%] items-center gap-2 rounded-full px-4 py-1.5"
+              title={activeTask.title}
+            >
+              <Target
+                className="h-3.5 w-3.5 shrink-0"
+                style={{ color: "var(--accent-focus)" }}
+              />
+              <span
+                className={`truncate text-xs font-medium sm:text-sm ${
+                  activeTask.completed ? "line-through opacity-60" : ""
+                }`}
+                style={{ color: "var(--fg-primary)" }}
+              >
+                {activeTask.title}
+              </span>
+            </div>
+          )}
+
+          <TimerRing
+            progress={timer.progress}
+            formattedTime={timer.formattedTime}
+            mode={timer.mode}
+            isRunning={timer.isRunning}
+            cycleCount={timer.cycleCount}
+            longBreakInterval={settings.longBreakInterval}
+            zen
+          />
+
+          {/* Auto-hiding Minimal Floating Playback Controls */}
+          <div
+            className={`mt-9 flex items-center justify-center gap-3.5 transition-all duration-300 motion-reduce:transition-none ${
+              zen.controlsVisible
+                ? "translate-y-0 opacity-100"
+                : "pointer-events-none translate-y-2 opacity-0"
+            }`}
+          >
+            <button
+              type="button"
+              onClick={handleResetTimer}
+              aria-label="Reset timer"
+              title="Reset (R)"
+              className="liquid-glass-pill flex h-12 w-12 cursor-pointer items-center justify-center rounded-full"
+              style={{ color: "var(--fg-primary)" }}
+            >
+              <RotateCcw className="h-4 w-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={handleToggleTimer}
+              aria-label={timer.isRunning ? "Pause timer" : "Start timer"}
+              className="liquid-glass-cta flex h-14 min-w-[148px] cursor-pointer items-center justify-center gap-2.5 rounded-full px-7 text-[15px] font-semibold tracking-tight"
+              style={{ color: "var(--fg-primary)" }}
+            >
+              {timer.isRunning ? (
+                <>
+                  <Pause className="h-4 w-4 fill-current" />
+                  Pause
+                </>
+              ) : (
+                <>
+                  <Play className="ml-0.5 h-4 w-4 fill-current" />
+                  Start
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={zen.exit}
+              aria-label="Exit Zen Mode"
+              title="Exit Zen Mode (Esc)"
+              className="liquid-glass-pill flex h-12 w-12 cursor-pointer items-center justify-center rounded-full"
+              style={{ color: "var(--fg-primary)" }}
+            >
+              <Minimize2 className="h-4 w-4" />
+            </button>
+          </div>
+        </main>
+      ) : (
       <main className="mx-auto my-6 flex w-full max-w-[440px] flex-1 flex-col items-center justify-center">
         <section
           aria-label="Pomodoro timer"
@@ -800,14 +946,16 @@ export function PomodoroApp() {
           </div>
         </section>
       </main>
+      )}
 
-      {/* Subtle Bottom Status & Shortcuts Bar */}
+      {/* Subtle Bottom Status & Shortcuts Bar (hidden in Zen Mode) */}
+      {!zen.isZenMode && (
       <footer className="mx-auto flex w-full max-w-2xl flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[11px]">
         <span
           className="hidden sm:inline"
           style={{ color: "var(--fg-muted)" }}
         >
-          Space Start/Pause · R Reset · 1–3 Mode
+          Space Start/Pause · R Reset · 1–3 Mode · F Zen
         </span>
         {wakeLock.isLocked && (
           <span
@@ -828,6 +976,7 @@ export function PomodoroApp() {
           </button>
         )}
       </footer>
+      )}
 
       {/* Frosted Liquid Glass Drawers */}
       <TasksDrawer

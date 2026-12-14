@@ -10,6 +10,7 @@ This document outlines possible features and enhancements designed to fit natura
 - [x] **Live Browser Tab Title & Dynamic Favicon** ([#7](https://github.com/mohikhwan/pomodoro-web/issues/7)): Live `document.title` countdown with running/paused/idle states and a throttled, offline-rendered mode-colored progress ring favicon that restores `/icon.svg` when idle (`src/hooks/useTabIndicator.ts`).
 - [x] **Local Browser Notifications** ([#4](https://github.com/mohikhwan/pomodoro-web/issues/4)): Opt-in client-side `Notification` API / Service Worker alerts on session completion with test notification trigger, permission state feedback, and `notificationclick` window focus (`src/lib/notifications.ts`).
 - [x] **Subtle Timer Ticking & Interaction Audio** ([#9](https://github.com/mohikhwan/pomodoro-web/issues/9)): Optional offline Web Audio synthesized timepiece tick (Focus-only or all sessions, burst-guarded) and subtle tactile feedback for primary timer controls and mode switches (`src/lib/audio.ts`, `src/components/AudioDrawer.tsx`).
+- [x] **Fullscreen Zen Mode (`F` shortcut)** ([#6](https://github.com/mohikhwan/pomodoro-web/issues/6)): Distraction-free centered Zen stage with Fullscreen API sync + graceful in-page fallback, enlarged luminous timer ring, and auto-hiding floating playback controls (`src/hooks/useZenMode.ts`, `src/components/PomodoroApp.tsx`).
 
 ---
 
@@ -38,7 +39,6 @@ This document outlines possible features and enhancements designed to fit natura
 - **Interactive Pointer Specular Sheen:** Subtle radial highlight on the main glass card that tracks pointer/device tilt (`DeviceOrientationEvent` on mobile) for physical glass realism.
 - **Custom User Wallpaper Backdrop:** Allow picking a local image file (stored locally via `IndexedDB` / Blob URL) to sit behind the Liquid Glass surfaces.
 - **Adaptive System Theme (`Auto`):** Third appearance option alongside Light and Dark that follows `prefers-color-scheme` automatically.
-- **Fullscreen Zen Mode (`F` shortcut)** ([#6](https://github.com/mohikhwan/pomodoro-web/issues/6)): Hides the top header and footer completely, leaving only the luminous ring and time floating over the ambient backdrop.
 - **Breathing Guide on Breaks:** During Short/Long Breaks, gently pulse the inner glass halo in a calm `4-4-4-4` box-breathing rhythm.
 
 ## 6. PWA & Cross-Device Quality of Life

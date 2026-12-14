@@ -10,6 +10,7 @@ interface TimerRingProps {
   isRunning: boolean;
   cycleCount: number;
   longBreakInterval: number;
+  zen?: boolean;
 }
 
 const MODE_LABEL: Record<TimerMode, string> = {
@@ -31,6 +32,7 @@ export function TimerRing({
   isRunning,
   cycleCount,
   longBreakInterval,
+  zen = false,
 }: TimerRingProps) {
   const size = 280;
   const strokeWidth = 8;
@@ -45,7 +47,13 @@ export function TimerRing({
   const dotY = size / 2 + radius * Math.sin(angleRad);
 
   return (
-    <div className="relative mx-auto flex h-[264px] w-[264px] items-center justify-center sm:h-[296px] sm:w-[296px]">
+    <div
+      className={`relative mx-auto flex items-center justify-center transition-all duration-300 motion-reduce:transition-none ${
+        zen
+          ? "h-[300px] w-[300px] sm:h-[384px] sm:w-[384px]"
+          : "h-[264px] w-[264px] sm:h-[296px] sm:w-[296px]"
+      }`}
+    >
       <svg
         viewBox={`0 0 ${size} ${size}`}
         className="h-full w-full overflow-visible"
@@ -125,7 +133,11 @@ export function TimerRing({
         </span>
 
         <div
-          className="tabular-nums text-[62px] leading-none font-light tracking-[-0.04em] sm:text-[72px]"
+          className={`tabular-nums leading-none font-light tracking-[-0.04em] ${
+            zen
+              ? "text-[72px] sm:text-[92px]"
+              : "text-[62px] sm:text-[72px]"
+          }`}
           style={{
             color: "var(--fg-primary)",
             textShadow: "0 6px 24px rgba(0, 0, 0, 0.14)",

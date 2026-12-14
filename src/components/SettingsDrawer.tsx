@@ -367,7 +367,8 @@ export function SettingsDrawer({
             ["Space", "Start or pause timer"],
             ["R", "Reset current session"],
             ["1 / 2 / 3", "Switch Focus / Short / Long"],
-            ["Esc", "Close open drawer"],
+            ["F", "Toggle Fullscreen Zen Mode"],
+            ["Esc", "Close drawer or exit Zen Mode"],
           ].map(([keys, desc]) => (
             <div key={keys} className="flex items-center justify-between">
               <span style={{ color: "var(--fg-secondary)" }}>{desc}</span>
