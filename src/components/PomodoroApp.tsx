@@ -26,7 +26,10 @@ import {
 import { AmbientBackdrop } from "@/components/AmbientBackdrop";
 import { AudioDrawer } from "@/components/AudioDrawer";
 import { LiquidGlassFilter } from "@/components/LiquidGlassFilter";
-import { ModeSwitchDialog } from "@/components/ModeSwitchDialog";
+import {
+  ModeSwitchDialog,
+  type PendingTimerAction,
+} from "@/components/ModeSwitchDialog";
 import { PipTimerView } from "@/components/PipTimerView";
 import { SettingsDrawer } from "@/components/SettingsDrawer";
 import { TasksDrawer } from "@/components/TasksDrawer";
@@ -64,9 +67,8 @@ export function PomodoroApp() {
   );
   const [hydrated, setHydrated] = useState(false);
   const [activeDrawer, setActiveDrawer] = useState<ActiveDrawer>("none");
-  const [pendingModeSwitch, setPendingModeSwitch] = useState<TimerMode | null>(
-    null
-  );
+  const [pendingTimerAction, setPendingTimerAction] =
+    useState<PendingTimerAction | null>(null);
   const [notificationPermission, setNotificationPermission] =
     useState<NotificationPermissionState>("unsupported");
   const [toastBanner, setToastBanner] =
@@ -240,6 +242,8 @@ export function PomodoroApp() {
     [settings.audio.uiSoundsEnabled, settings.audio.uiSoundsVolume]
   );
 
+  const hasActiveSession = timer.isRunning || !timer.isFresh;
+
   const handleToggleTimer = useCallback(() => {
     audioEngine.unlock();
     playUiClick();
@@ -247,14 +251,28 @@ export function PomodoroApp() {
   }, [playUiClick, timer]);
 
   const handleResetTimer = useCallback(() => {
+    if (hasActiveSession) {
+      setPendingTimerAction({ type: "reset" });
+      if (pip.isOpen) {
+        window.focus();
+      }
+      return;
+    }
     playUiClick();
     timer.reset();
-  }, [playUiClick, timer]);
+  }, [hasActiveSession, pip.isOpen, playUiClick, timer]);
 
   const handleSkipTimer = useCallback(() => {
+    if (hasActiveSession) {
+      setPendingTimerAction({ type: "skip" });
+      if (pip.isOpen) {
+        window.focus();
+      }
+      return;
+    }
     playUiClick();
     timer.skip();
-  }, [playUiClick, timer]);
+  }, [hasActiveSession, pip.isOpen, playUiClick, timer]);
 
   const handleReturnFromPip = useCallback(() => {
     pip.close();
@@ -428,14 +446,12 @@ export function PomodoroApp() {
     audioEngine.playClick(settings.audio.uiSoundsVolume);
   }, [settings.audio.uiSoundsVolume]);
 
-  const hasActiveSession = timer.isRunning || !timer.isFresh;
-
   // Guard mode switching while a session is running or paused mid-session
   const requestModeSwitch = useCallback(
     (nextMode: TimerMode) => {
       if (nextMode === timer.mode) return;
       if (hasActiveSession) {
-        setPendingModeSwitch(nextMode);
+        setPendingTimerAction({ type: "switch", targetMode: nextMode });
         if (pip.isOpen) {
           window.focus();
         }
@@ -447,23 +463,48 @@ export function PomodoroApp() {
     [timer, hasActiveSession, pip.isOpen, playUiModeSwitch]
   );
 
-  const confirmModeSwitch = useCallback(() => {
-    if (!pendingModeSwitch) return;
-    playUiModeSwitch(pendingModeSwitch);
-    timer.switchMode(pendingModeSwitch);
-    setPendingModeSwitch(null);
-  }, [pendingModeSwitch, playUiModeSwitch, timer]);
-
-  const cancelModeSwitch = useCallback(() => {
-    setPendingModeSwitch(null);
+  const requestResetDefaultSettings = useCallback(() => {
+    setPendingTimerAction({ type: "resetSettings" });
   }, []);
 
-  // Dismiss stale confirmation alert if the session completes or resets to idle
-  useEffect(() => {
-    if (!hasActiveSession && pendingModeSwitch !== null) {
-      setPendingModeSwitch(null);
+  const confirmTimerAction = useCallback(() => {
+    if (!pendingTimerAction) return;
+    if (pendingTimerAction.type === "switch") {
+      playUiModeSwitch(pendingTimerAction.targetMode);
+      timer.switchMode(pendingTimerAction.targetMode);
+    } else if (pendingTimerAction.type === "reset") {
+      playUiClick();
+      timer.reset();
+    } else if (pendingTimerAction.type === "skip") {
+      playUiClick();
+      timer.skip();
+    } else {
+      playUiClick();
+      resetDefaultSettings();
     }
-  }, [hasActiveSession, pendingModeSwitch]);
+    setPendingTimerAction(null);
+  }, [
+    pendingTimerAction,
+    playUiClick,
+    playUiModeSwitch,
+    resetDefaultSettings,
+    timer,
+  ]);
+
+  const cancelTimerAction = useCallback(() => {
+    setPendingTimerAction(null);
+  }, []);
+
+  // Dismiss stale session confirmation alert if the session completes or resets to idle
+  useEffect(() => {
+    if (
+      !hasActiveSession &&
+      pendingTimerAction !== null &&
+      pendingTimerAction.type !== "resetSettings"
+    ) {
+      setPendingTimerAction(null);
+    }
+  }, [hasActiveSession, pendingTimerAction]);
 
   // Warn before closing/reloading the window when a timer session is active or paused mid-session
   useEffect(() => {
@@ -494,7 +535,7 @@ export function PomodoroApp() {
         return;
       }
 
-      if (pendingModeSwitch !== null) return;
+      if (pendingTimerAction !== null) return;
 
       if (e.key === "t" || e.key === "T") {
         if (activeDrawer === "none" || activeDrawer === "tasks") {
@@ -537,7 +578,7 @@ export function PomodoroApp() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [
     activeDrawer,
-    pendingModeSwitch,
+    pendingTimerAction,
     handleToggleTimer,
     handleResetTimer,
     requestModeSwitch,
@@ -1127,18 +1168,17 @@ export function PomodoroApp() {
         onUpdateDurations={updateDurations}
         onToggleNotifications={handleToggleNotifications}
         onTestNotification={handleTestNotification}
-        onResetDefaults={resetDefaultSettings}
+        onResetDefaults={requestResetDefaultSettings}
       />
 
-      {/* Active-Session Mode Switch Confirmation Alert */}
+      {/* Active-Session Confirmation Alert (Switch Mode / Reset / Skip) */}
       <ModeSwitchDialog
-        open={pendingModeSwitch !== null}
+        action={pendingTimerAction}
         currentMode={timer.mode}
-        targetMode={pendingModeSwitch}
         formattedTime={timer.formattedTime}
         isRunning={timer.isRunning}
-        onCancel={cancelModeSwitch}
-        onConfirm={confirmModeSwitch}
+        onCancel={cancelTimerAction}
+        onConfirm={confirmTimerAction}
       />
 
       {/* Document Picture-in-Picture Floating Mini Timer Portal */}

@@ -4,10 +4,15 @@ import React, { useEffect, useRef } from "react";
 import { AlertTriangle } from "lucide-react";
 import type { TimerMode } from "@/types/pomodoro";
 
+export type PendingTimerAction =
+  | { type: "switch"; targetMode: TimerMode }
+  | { type: "reset" }
+  | { type: "skip" }
+  | { type: "resetSettings" };
+
 interface ModeSwitchDialogProps {
-  open: boolean;
+  action: PendingTimerAction | null;
   currentMode: TimerMode;
-  targetMode: TimerMode | null;
   formattedTime: string;
   isRunning: boolean;
   onCancel: () => void;
@@ -21,20 +26,20 @@ const MODE_LABEL: Record<TimerMode, string> = {
 };
 
 export function ModeSwitchDialog({
-  open,
+  action,
   currentMode,
-  targetMode,
   formattedTime,
   isRunning,
   onCancel,
   onConfirm,
 }: ModeSwitchDialogProps) {
   const cancelBtnRef = useRef<HTMLButtonElement | null>(null);
+  const open = action !== null;
 
   useEffect(() => {
     if (!open) return;
 
-    // Focus the safe Cancel action by default so accidental keypresses never reset a running session
+    // Focus the safe Cancel action by default so accidental keypresses never discard a session
     cancelBtnRef.current?.focus();
 
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -49,18 +54,45 @@ export function ModeSwitchDialog({
     return () => window.removeEventListener("keydown", handleKeyDown, true);
   }, [open, onCancel]);
 
-  if (!open || !targetMode) return null;
+  if (!action) return null;
 
   const currentLabel = MODE_LABEL[currentMode];
-  const targetLabel = MODE_LABEL[targetMode];
+  const isSettingsReset = action.type === "resetSettings";
+
+  let badgeLabel = isRunning ? "Session Running" : "Session Paused";
+  let heading = "";
+  let actionImpact = "";
+  let confirmLabel = "";
+  let cancelLabel = "Stay";
+
+  if (action.type === "switch") {
+    const targetLabel = MODE_LABEL[action.targetMode];
+    heading = `Switch to ${targetLabel}?`;
+    actionImpact = `Switching modes will ${isRunning ? "stop and reset" : "reset"} the timer.`;
+    confirmLabel = "Switch Mode";
+  } else if (action.type === "reset") {
+    heading = `Reset ${currentLabel}?`;
+    actionImpact = "Resetting will discard your current session progress.";
+    confirmLabel = "Reset Timer";
+  } else if (action.type === "skip") {
+    heading = `Skip ${currentLabel}?`;
+    actionImpact =
+      "Skipping will end this session early and move to the next one.";
+    confirmLabel = "Skip Session";
+  } else {
+    badgeLabel = "Reset Settings";
+    heading = "Reset all settings?";
+    confirmLabel = "Reset Defaults";
+    cancelLabel = "Cancel";
+  }
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 z-[60] flex items-center justify-center p-4"
       role="alertdialog"
       aria-modal="true"
-      aria-labelledby="mode-switch-title"
-      aria-describedby="mode-switch-desc"
+      aria-labelledby="session-action-title"
+      aria-describedby="session-action-desc"
     >
       {/* Frosted Scrim */}
       <div
@@ -94,34 +126,47 @@ export function ModeSwitchDialog({
             color: "var(--alert-danger-accent)",
           }}
         >
-          {isRunning ? "Session Running" : "Session Paused"}
+          {badgeLabel}
         </span>
 
         <h2
-          id="mode-switch-title"
+          id="session-action-title"
           className="text-base font-semibold tracking-tight"
           style={{ color: "var(--fg-primary)" }}
         >
-          Switch to {targetLabel}?
+          {heading}
         </h2>
 
         <p
-          id="mode-switch-desc"
+          id="session-action-desc"
           className="mt-2 text-sm leading-relaxed"
           style={{ color: "var(--fg-secondary)" }}
         >
-          Your current <strong style={{ color: "var(--fg-primary)" }}>{currentLabel}</strong>{" "}
-          session {isRunning ? "still has" : "is paused with"}{" "}
-          <span
-            className="tabular-nums inline-block rounded-md px-1.5 py-0.5 font-semibold"
-            style={{
-              background: "var(--alert-danger-badge-bg)",
-              color: "var(--alert-danger-accent)",
-            }}
-          >
-            {formattedTime}
-          </span>{" "}
-          left. Switching modes will {isRunning ? "stop and reset" : "reset"} the timer.
+          {isSettingsReset ? (
+            <>
+              This will restore timer durations, theme, backdrop, notifications,
+              and audio preferences to their defaults. Your saved tasks will not
+              be affected.
+            </>
+          ) : (
+            <>
+              Your current{" "}
+              <strong style={{ color: "var(--fg-primary)" }}>
+                {currentLabel}
+              </strong>{" "}
+              session {isRunning ? "still has" : "is paused with"}{" "}
+              <span
+                className="tabular-nums inline-block rounded-md px-1.5 py-0.5 font-semibold"
+                style={{
+                  background: "var(--alert-danger-badge-bg)",
+                  color: "var(--alert-danger-accent)",
+                }}
+              >
+                {formattedTime}
+              </span>{" "}
+              left. {actionImpact}
+            </>
+          )}
         </p>
 
         <div className="mt-6 grid grid-cols-2 gap-2.5">
@@ -132,7 +177,7 @@ export function ModeSwitchDialog({
             className="liquid-glass-pill cursor-pointer rounded-2xl px-4 py-2.5 text-sm font-medium"
             style={{ color: "var(--fg-primary)" }}
           >
-            Stay
+            {cancelLabel}
           </button>
 
           <button
@@ -140,7 +185,7 @@ export function ModeSwitchDialog({
             onClick={onConfirm}
             className="liquid-glass-cta-danger cursor-pointer rounded-2xl px-4 py-2.5 text-sm font-semibold"
           >
-            Switch Mode
+            {confirmLabel}
           </button>
         </div>
       </div>
